@@ -205,6 +205,7 @@ impl Themes {
             default: SharedString::new(),
             options: ModelRc::new(VecModel::from(options)),
             place: 0,
+            browse: false,
         }
     }
 

@@ -36,6 +36,9 @@ On Windows the window is drawn line by line, a few rows at a time, without a fra
 for the whole window, so memory hardly grows with the window size and hiding the window
 gives back little. On macOS and Linux the software renderer still keeps one frame of 4 bytes
 per pixel, also while the window is hidden.
+A background picture (off by default) keeps one copy of the window's size, 3 bytes per pixel:
+1.5 MB more at 900×600, 10.5 MB at 2560×1440, per window. Scrolling draws 8 % slower at the
+first size and 29 % at the second, measured without a window.
 After the second pane or extra windows close, a few hundred KB of freed but fragmented heap
 stay. Opening and closing the second pane again does not add to it; with five windows it
 rose a little per cycle in earlier runs (`windows.ps1 -Cycles 6`), and `windows.ps1` reports

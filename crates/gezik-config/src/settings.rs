@@ -432,6 +432,11 @@ pub struct Settings {
     pub density: Density,
     /// No fades on hover and popups (`[layout] reduce-motion`).
     pub reduce_motion: bool,
+    /// The picture behind the main window (`[layout] background-picture`), as written: a full
+    /// path or a `{home}`-style token's; empty is none.
+    pub background_picture: String,
+    /// How much of that picture shows through the theme's background, in percent.
+    pub background_opacity: u32,
     /// `"drives"`, or a path (with `{home}`-style tokens) to open new tabs in.
     pub start_folder: String,
     /// Pinned folders as written (tokenized, `/` separators), in the file's order (the sidebar shows
@@ -496,6 +501,10 @@ pub struct Settings {
 /// Allowed `max-fps` values besides 0 (no limit).
 pub const MAX_FPS_RANGE: std::ops::RangeInclusive<u32> = 10..=1000;
 
+/// Allowed `background-opacity` values. At the top one the built-in themes' text still has a
+/// contrast of 4.5:1 on the picture's worst pixel (`theme_rules::muted_on_picture`'s test).
+pub const BACKGROUND_OPACITY_RANGE: std::ops::RangeInclusive<u32> = 5..=35;
+
 impl Default for Settings {
     fn default() -> Self {
         Self {
@@ -506,6 +515,8 @@ impl Default for Settings {
             sidebar: SidebarPosition::Left,
             density: Density::Comfortable,
             reduce_motion: false,
+            background_picture: String::new(),
+            background_opacity: 20,
             start_folder: "{home}".to_owned(),
             pinned: Vec::new(),
             shortcuts: Shortcuts::default(),
@@ -625,6 +636,36 @@ impl Settings {
                     None => warnings.push(Warning::new(
                         file,
                         t!("{0}: expected true or false, got {1}", "layout.reduce-motion", value),
+                    )),
+                }
+            }
+            if let Some(value) = layout.get("background-picture") {
+                const PATH: &str = "layout.background-picture";
+                // Windows' Copy as Path puts the path in quotes.
+                match value.as_str().map(|path| path.trim().trim_matches('"')) {
+                    // Empty: none.
+                    Some("") => {}
+                    Some(path) if crate::paths::has_parent_segment(path) => {
+                        warnings.push(Warning::new(file, t!("{0}: \"{1}\" must not contain \"..\"", PATH, path)));
+                    }
+                    Some(path) if !path.starts_with('{') && !std::path::Path::new(path).is_absolute() => warnings
+                        .push(Warning::new(file, t!("{0}: \"{1}\" must be a full path (it is ignored)", PATH, path))),
+                    Some(path) => settings.background_picture = path.to_owned(),
+                    None => warnings.push(Warning::new(file, t!("{0}: expected text, got {1}", PATH, value))),
+                }
+            }
+            if let Some(value) = layout.get("background-opacity") {
+                match value.as_integer().and_then(|n| u32::try_from(n).ok()) {
+                    Some(n) if BACKGROUND_OPACITY_RANGE.contains(&n) => settings.background_opacity = n,
+                    _ => warnings.push(Warning::new(
+                        file,
+                        t!(
+                            "{0}: expected a number from {1} to {2}, got {3}",
+                            "layout.background-opacity",
+                            BACKGROUND_OPACITY_RANGE.start(),
+                            BACKGROUND_OPACITY_RANGE.end(),
+                            value
+                        ),
                     )),
                 }
             }
@@ -2878,6 +2919,38 @@ mod tests {
         let (settings, warnings) = parse("");
         assert_eq!(settings, Settings::default());
         assert!(warnings.is_empty());
+    }
+
+    #[test]
+    fn the_background_picture_is_read_and_checked() {
+        let none = Settings::default();
+        assert_eq!((none.background_picture.as_str(), none.background_opacity), ("", 20), "off by default");
+        let full = if cfg!(windows) { "D:/Pictures/sea.jpg" } else { "/home/x/sea.jpg" };
+        for (written, read) in [(full, full), ("{pictures}/sea.jpg", "{pictures}/sea.jpg"), ("", ""), ("  ", "")] {
+            let (settings, warnings) = parse(&format!("[layout]\nbackground-picture = '{written}'\n"));
+            assert_eq!((settings.background_picture.as_str(), warnings.len()), (read, 0), "{written}");
+        }
+        let (settings, warnings) = parse(&format!("[layout]\nbackground-picture = '\"{full}\"'\n"));
+        assert_eq!((settings.background_picture.as_str(), warnings.len()), (full, 0), "a quoted path");
+        for wrong in ["'sea.jpg'", "'{home}/../sea.jpg'", "7", "true"] {
+            let (settings, warnings) = parse(&format!("[layout]\nbackground-picture = {wrong}\n"));
+            assert_eq!(settings.background_picture, "", "{wrong}");
+            assert_eq!(warnings.len(), 1, "{wrong}");
+            assert!(warnings[0].message.starts_with("layout.background-picture:"), "{}", warnings[0].message);
+        }
+    }
+
+    #[test]
+    fn a_background_opacity_out_of_range_keeps_the_default() {
+        for right in [5, 20, 35] {
+            let (settings, warnings) = parse(&format!("[layout]\nbackground-opacity = {right}\n"));
+            assert_eq!((settings.background_opacity, warnings.len()), (right, 0));
+        }
+        for wrong in ["4", "36", "0", "-20", "100", "4294967316", "20.5", "\"20\""] {
+            let (settings, warnings) = parse(&format!("[layout]\nbackground-opacity = {wrong}\n"));
+            assert_eq!((settings.background_opacity, warnings.len()), (20, 1), "{wrong}");
+            assert!(warnings[0].message.starts_with("layout.background-opacity:"), "{}", warnings[0].message);
+        }
     }
 
     #[test]

@@ -103,6 +103,25 @@ pub fn decode_image_into<B>(
     Ok(out)
 }
 
+/// Decodes a picture to fill `width` × `height`: centred, its aspect kept, what sticks out cut
+/// off. Only the decoded picture and the result exist at once. Limits as `decode_image`.
+pub fn decode_cover(path: &Path, width: u32, height: u32) -> Result<Rgba, String> {
+    let picture = decode_oriented(path)?;
+    let (x, y, w, h) = cover((picture.width(), picture.height()), (width, height));
+    let part = image::imageops::crop_imm(&picture, x, y, w, h);
+    let pixels = image::imageops::thumbnail(&*part, width.max(1), height.max(1));
+    Ok(Rgba { width: pixels.width(), height: pixels.height(), pixels: pixels.into_raw() })
+}
+
+/// The centred part (x, y, width, height) of a `from` picture with `to`'s aspect.
+fn cover(from: (u32, u32), to: (u32, u32)) -> (u32, u32, u32, u32) {
+    let (fw, fh) = (u64::from(from.0.max(1)), u64::from(from.1.max(1)));
+    let (tw, th) = (u64::from(to.0.max(1)), u64::from(to.1.max(1)));
+    // Compared as fw / fh against tw / th; the results are at most fw and fh, so they fit.
+    let (w, h) = if fw * th > tw * fh { ((fh * tw / th).max(1), fh) } else { (fw, (fw * th / tw).max(1)) };
+    (((fw - w) / 2) as u32, ((fh - h) / 2) as u32, w as u32, h as u32)
+}
+
 /// The whole picture, turned as its EXIF orientation says, within the decode limits.
 fn decode_oriented(path: &Path) -> Result<image::DynamicImage, String> {
     let size = std::fs::metadata(path).map_err(|e| e.to_string())?.len();
@@ -337,17 +356,43 @@ mod tests {
     }
 
     #[test]
+    fn the_covering_part_is_centred_and_keeps_the_aspect() {
+        assert_eq!(cover((400, 100), (100, 100)), (150, 0, 100, 100), "too wide: the sides go");
+        assert_eq!(cover((100, 400), (200, 100)), (0, 175, 100, 50), "too tall: top and bottom go");
+        assert_eq!(cover((1920, 1080), (2560, 1440)), (0, 0, 1920, 1080), "the same aspect: all of it");
+        assert_eq!(cover((8192, 1), (1, 8192)), (4095, 0, 1, 1), "never empty");
+        assert_eq!(cover((1, 8192), (8192, 1)), (0, 4095, 1, 1));
+        assert_eq!(cover((0, 0), (0, 0)), (0, 0, 1, 1));
+    }
+
+    #[test]
+    fn a_cover_has_the_size_asked_for_and_the_middle_of_the_picture() {
+        let dir = temp("cover");
+        // Red, green and blue thirds side by side.
+        let path = dir.join("thirds.png");
+        let color = |x: u32| image::Rgb([[255, 0, 0], [0, 255, 0], [0, 0, 255]][(x / 100) as usize]);
+        image::RgbImage::from_fn(300, 100, |x, _| color(x)).save(&path).unwrap();
+        for (w, h) in [(50, 50), (400, 400)] {
+            let cover = decode_cover(&path, w, h).unwrap();
+            assert_eq!((cover.width, cover.height, cover.pixels.len()), (w, h, (w * h * 4) as usize));
+            assert!(cover.pixels.chunks(4).all(|px| px == [0, 255, 0, 255]), "{w}x{h}: only the middle third");
+        }
+        assert!(decode_cover(&dir.join("missing.png"), 10, 10).is_err());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
     fn refuses_huge_and_broken_images() {
         let dir = temp("refuse");
         let wide = dir.join("wide.png");
         png(&wide, MAX_DECODE_SIDE + 1, 1);
-        assert!(decode_image(&wide, 64).is_err());
+        assert!(decode_image(&wide, 64).is_err() && decode_cover(&wide, 64, 64).is_err());
         let broken = dir.join("broken.png");
         std::fs::write(&broken, b"\x89PNG\r\n\x1a\nnot really").unwrap();
-        assert!(decode_image(&broken, 64).is_err());
+        assert!(decode_image(&broken, 64).is_err() && decode_cover(&broken, 64, 64).is_err());
         let text = dir.join("text.jpg");
         std::fs::write(&text, "hello").unwrap();
-        assert!(decode_image(&text, 64).is_err());
+        assert!(decode_image(&text, 64).is_err() && decode_cover(&text, 64, 64).is_err());
         assert!(decode_image(&dir.join("missing.png"), 64).is_err());
         let _ = std::fs::remove_dir_all(&dir);
     }

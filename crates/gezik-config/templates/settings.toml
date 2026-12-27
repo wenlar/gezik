@@ -34,6 +34,11 @@ sidebar = "left"
 density = "comfortable"
 # true: no fades on hover and popups.
 reduce-motion = false
+# A picture behind the window: the full path of a png, jpg, webp, gif or bmp file, or one
+# with a token ("{pictures}/sea.jpg"); empty = none.
+background-picture = ""
+# How much of the picture shows through the theme's background, in percent: 5 to 35.
+background-opacity = 20
 
 [view]
 # How folders look. A folder you change keeps its own view; "Apply to all folders"

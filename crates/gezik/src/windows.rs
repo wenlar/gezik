@@ -64,6 +64,7 @@ thread_local! {
 /// (deviation 2; a test counts the slots against this list).
 const FORGETS: &[fn(WindowId)] = &[
     |id| crate::archives::CURRENT.with(|s| s.forget(id)),
+    |id| crate::backdrop::CURRENT.with(|s| s.forget(id)),
     |id| crate::batch_rename::CURRENT.with(|s| s.forget(id)),
     crate::checksums::forget,
     crate::compare::forget,
@@ -1703,6 +1704,9 @@ fn route(
             });
         }
         router.minimized.set(zero);
+        if let Some(window) = weak.upgrade() {
+            crate::backdrop::refresh(&window);
+        }
     }
     // Caps the frame rate at `max-fps`: Slint draws as often as the display refreshes.
     if let winit::event::WindowEvent::RedrawRequested = event {
@@ -1808,11 +1812,7 @@ pub(crate) mod tests {
 
     /// One turn of an event loop for every headless window: timers, a pointer move, a frame.
     pub(crate) fn frame(at: (f32, f32)) {
-        let posted = QUEUE.lock().unwrap_or_else(std::sync::PoisonError::into_inner).as_mut().map(std::mem::take);
-        for event in posted.unwrap_or_default() {
-            event();
-        }
-        slint::platform::update_timers_and_animations();
+        turn();
         for window in ADAPTERS.with(|a| a.borrow().iter().filter_map(std::rc::Weak::upgrade).collect::<Vec<_>>()) {
             window.set_size(slint::PhysicalSize::new(820, 600));
             let position = slint::LogicalPosition::new(at.0, at.1);
@@ -1829,33 +1829,36 @@ pub(crate) mod tests {
         let _ = slint::platform::set_platform(Box::new(Headless(false)));
     }
 
+    /// [`platform`] with an event loop proxy: a test that runs the loop itself (`turn`).
+    pub(crate) fn platform_with_loop() {
+        slint::platform::set_platform(Box::new(Headless(true))).unwrap();
+        *QUEUE.lock().unwrap() = Some(Vec::new());
+    }
+
+    /// The headless window made last.
+    pub(crate) fn last_adapter() -> Rc<MinimalSoftwareWindow> {
+        ADAPTERS.with(|a| a.borrow().iter().rev().find_map(std::rc::Weak::upgrade)).unwrap()
+    }
+
+    /// What background threads posted, then the timers: a turn of the loop without a frame.
+    pub(crate) fn turn() {
+        let posted = QUEUE.lock().unwrap_or_else(std::sync::PoisonError::into_inner).as_mut().map(std::mem::take);
+        for event in posted.unwrap_or_default() {
+            event();
+        }
+        slint::platform::update_timers_and_animations();
+    }
+
     /// A window put in the register, as main puts the first one.
-    fn window() -> (WindowId, slint::Weak<AppWindow>) {
+    pub(crate) fn window() -> (WindowId, slint::Weak<AppWindow>) {
         platform();
         let window = AppWindow::new().expect("a headless window");
         let weak = window.as_weak();
         (install(window), weak)
     }
 
-    /// Slint's "long changed callback chain" warnings came on every event once a row's text
-    /// field in Settings had the keyboard (~700 an import, thousands with a sync folder): a
-    /// whole window and Settings at Import, an import's reload, a sync folder's, its going away.
-    #[test]
-    fn a_reload_with_settings_open_settles() {
-        // Its background results come back through `frame`.
-        slint::platform::set_platform(Box::new(Headless(true))).unwrap();
-        *QUEUE.lock().unwrap() = Some(Vec::new());
-        // Window ids no late result of another test (on another thread) can name.
-        NEXT.with(|n| n.set(500_000));
-        let root = std::env::temp_dir().join(format!("gezik-reload-settles-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&root);
-        let folder = root.join("files");
-        std::fs::create_dir_all(&folder).unwrap();
-        for i in 0..100 {
-            std::fs::write(folder.join(format!("file {i:03}.txt")), "x").unwrap();
-        }
-        let store = ConfigStore::new(root.join("config"));
-        store.ensure_initialized().unwrap();
+    /// A window wired as main wires the first one, at `folder`, with `store`'s settings.
+    pub(crate) fn whole_window(store: &ConfigStore, folder: PathBuf) -> (AppWindow, Rc<Process>) {
         let window = AppWindow::new().unwrap();
         let id = install(window.clone_strong());
         let files = store.read_files();
@@ -1896,6 +1899,28 @@ pub(crate) mod tests {
         };
         open(id, opening);
         window.show().unwrap();
+        (window, process)
+    }
+
+    /// Slint's "long changed callback chain" warnings came on every event once a row's text
+    /// field in Settings had the keyboard (~700 an import, thousands with a sync folder): a
+    /// whole window and Settings at Import, an import's reload, a sync folder's, its going away.
+    #[test]
+    fn a_reload_with_settings_open_settles() {
+        // Its background results come back through `frame`.
+        platform_with_loop();
+        // Window ids no late result of another test (on another thread) can name.
+        NEXT.with(|n| n.set(500_000));
+        let root = std::env::temp_dir().join(format!("gezik-reload-settles-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let folder = root.join("files");
+        std::fs::create_dir_all(&folder).unwrap();
+        for i in 0..100 {
+            std::fs::write(folder.join(format!("file {i:03}.txt")), "x").unwrap();
+        }
+        let store = ConfigStore::new(root.join("config"));
+        store.ensure_initialized().unwrap();
+        let (_, process) = whole_window(&store, folder);
         // Import's row is asked for: its field gets the keyboard.
         crate::settings_window::open_backup(true);
         // What a turn of frames logs.
@@ -1979,7 +2004,7 @@ confirm-trash = true
             move |_, i, _, width| spans.borrow_mut()[usize::try_from(i).unwrap()] = width
         });
         window.show().unwrap();
-        let adapter = ADAPTERS.with(|a| a.borrow().iter().rev().find_map(std::rc::Weak::upgrade)).unwrap();
+        let adapter = last_adapter();
         let (w, h) = (640, 400);
         adapter.set_size(slint::PhysicalSize::new(w, h));
         let mut buffer = vec![slint::platform::software_renderer::Rgb565Pixel::default(); (w * h) as usize];

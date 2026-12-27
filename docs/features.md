@@ -360,6 +360,10 @@ shell-args = []           # before the command, for a full path
   year) read the folder once. A property row of the preview has **Show Column**. View rules
   name them too: `columns = ["artist", "album", "track", "duration"]`, `sort = "track"`,
   `group = "album"`.
+- **Background picture** (Settings ▸ Appearance, `[layout] background-picture`; off by default):
+  a picture of yours, chosen with **Browse…**, behind the file list, the sidebar, the tabs and the toolbar, mixed into the
+  theme's background so that text stays readable. Popups, dialogs, the preview, Quick Look and
+  Settings keep their plain background.
 
 ```toml
 [sidebar]

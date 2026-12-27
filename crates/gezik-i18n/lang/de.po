@@ -1552,6 +1552,17 @@ msgstr "{0}: \"compact\" oder \"comfortable\" erwartet, \"{1}\" erhalten"
 
 #: crates/gezik-config/src/settings.rs
 #, fuzzy
+msgid "{0}: \"{1}\" must be a full path (it is ignored)"
+msgstr "{0}: \"{1}\" muss ein vollständiger Pfad sein (wird ignoriert)"
+
+#: crates/gezik-config/src/settings.rs
+#: crates/gezik-config/src/theme.rs
+#, fuzzy
+msgid "{0}: expected a number from {1} to {2}, got {3}"
+msgstr "{0}: Zahl von {1} bis {2} erwartet, erhalten: {3}"
+
+#: crates/gezik-config/src/settings.rs
+#, fuzzy
 msgid "{0}: \"{1}\" is not a language code"
 msgstr "{0}: \"{1}\" ist kein Sprachcode"
 
@@ -1579,11 +1590,6 @@ msgstr "{0}: Tabelle erwartet, {1} erhalten"
 #, fuzzy
 msgid "\"off\", \"local\" or \"all\""
 msgstr "\"off\", \"local\" oder \"all\""
-
-#: crates/gezik-config/src/settings.rs
-#, fuzzy
-msgid "{0}: \"{1}\" must be a full path (it is ignored)"
-msgstr "{0}: \"{1}\" muss ein vollständiger Pfad sein (wird ignoriert)"
 
 #: crates/gezik-config/src/settings.rs
 #, fuzzy
@@ -3228,11 +3234,6 @@ msgstr "Basisdesign \"{}\" nicht gefunden oder zirkulär; stattdessen \"dark\""
 #, fuzzy
 msgid "{0}: expected \"#rrggbb\" or \"#rrggbbaa\", got {1}"
 msgstr "{0}: \"#rrggbb\" oder \"#rrggbbaa\" erwartet, erhalten: {1}"
-
-#: crates/gezik-config/src/theme.rs
-#, fuzzy
-msgid "{0}: expected a number from {1} to {2}, got {3}"
-msgstr "{0}: Zahl von {1} bis {2} erwartet, erhalten: {3}"
 
 #: crates/gezik-config/src/theme_source.rs
 #, fuzzy
@@ -4966,6 +4967,8 @@ msgid "Files"
 msgstr "Dateien"
 
 #: crates/gezik-core/src/search.rs
+#: crates/gezik-platform/src/choose_picture/windows.rs
+#: crates/gezik-platform/src/linux/portal.rs
 #, fuzzy
 msgid "Pictures"
 msgstr "Bilder"
@@ -5923,6 +5926,11 @@ msgstr "Kein Ton: Audio-Queue angehalten"
 msgid "No sound: {}"
 msgstr "Kein Ton: {}"
 
+#: crates/gezik-platform/src/choose_picture/linux.rs
+#, fuzzy
+msgid "install zenity or kdialog, or type the path"
+msgstr "zenity oder kdialog installieren oder den Pfad eingeben"
+
 #: crates/gezik-platform/src/clipboard.rs
 #, fuzzy
 msgid "no system clipboard for files"
@@ -6555,12 +6563,18 @@ msgstr "ein anderer Dateimanager beantwortet „Im Ordner anzeigen“"
 msgid "Show or hide Gezik"
 msgstr "Gezik ein- oder ausblenden"
 
+#: crates/gezik-platform/src/linux/portal.rs
+#, fuzzy
+msgid "Background picture"
+msgstr "Hintergrundbild"
+
 #: crates/gezik-platform/src/mac/finder.rs
 #, fuzzy
 msgid "The name is not valid UTF-8"
 msgstr "Der Name ist kein gültiges UTF-8"
 
 #: crates/gezik-platform/src/mac/info.rs
+#: crates/gezik/src/settings_window.rs
 #, fuzzy
 msgid "The path is not valid UTF-8"
 msgstr "Der Pfad ist kein gültiges UTF-8"
@@ -7404,6 +7418,13 @@ msgstr "Archiv:"
 #, fuzzy
 msgid "Add"
 msgstr "Hinzufügen"
+
+#: crates/gezik/src/backdrop.rs
+#: crates/gezik/src/settings_backup.rs
+#: crates/gezik/src/settings_window.rs
+#, fuzzy
+msgid "Cannot read {0}: {1}"
+msgstr "{0} nicht lesbar: {1}"
 
 #: crates/gezik/src/batch_rename.rs
 #, fuzzy
@@ -8658,6 +8679,7 @@ msgstr "In neuem Tab suchen"
 
 #: crates/gezik/src/context_menu.rs
 #: crates/gezik/ui/widgets/drop-stack.slint
+#: crates/gezik/ui/widgets/settings.slint
 #, fuzzy
 msgid "Clear"
 msgstr "Leeren"
@@ -11512,6 +11534,7 @@ msgid "Paused after errors"
 msgstr "Nach Fehlern angehalten"
 
 #: crates/gezik/src/operations.rs
+#: crates/gezik/ui/widgets/settings.slint
 #, fuzzy
 msgid "{}%"
 msgstr "{} %"
@@ -12762,12 +12785,6 @@ msgid "Choose a file first"
 msgstr "Zuerst eine Datei auswählen"
 
 #: crates/gezik/src/settings_backup.rs
-#: crates/gezik/src/settings_window.rs
-#, fuzzy
-msgid "Cannot read {0}: {1}"
-msgstr "{0} nicht lesbar: {1}"
-
-#: crates/gezik/src/settings_backup.rs
 #, fuzzy
 msgid "Cannot read the themes folder: {}"
 msgstr "Designordner nicht lesbar: {}"
@@ -12995,12 +13012,6 @@ msgstr "settings.toml öffnen"
 msgid "Open Config Folder"
 msgstr "Konfigurationsordner öffnen"
 
-#. {0} is a setting's title, {1} why its value is refused.
-#: crates/gezik/src/settings_window.rs
-#, fuzzy
-msgid "{0}: {1} — not written"
-msgstr "{0}: {1} — nicht geschrieben"
-
 #: crates/gezik/src/settings_window.rs
 #, fuzzy
 msgid "Change it in settings.toml or System Integration"
@@ -13015,6 +13026,17 @@ msgstr "Wieder der gemeinsame Wert"
 #, fuzzy
 msgid "Only on this computer now"
 msgstr "Jetzt nur auf diesem Computer"
+
+#. {0} is a setting's title, {1} why its value is refused.
+#: crates/gezik/src/settings_window.rs
+#, fuzzy
+msgid "{0}: {1} — not written"
+msgstr "{0}: {1} — nicht geschrieben"
+
+#: crates/gezik/src/settings_window.rs
+#, fuzzy
+msgid "Cannot open the file chooser: {}"
+msgstr "Die Dateiauswahl lässt sich nicht öffnen: {}"
 
 #: crates/gezik/src/settings_window.rs
 #, fuzzy
@@ -16261,6 +16283,11 @@ msgstr "Tasten für {} drücken: Escape bricht ab, Backspace entfernt das Kürze
 
 #: crates/gezik/ui/widgets/settings.slint
 #, fuzzy
+msgid "Browse…"
+msgstr "Durchsuchen…"
+
+#: crates/gezik/ui/widgets/settings.slint
+#, fuzzy
 msgid "Menu of {}"
 msgstr "Menü von {}"
 
@@ -16541,6 +16568,30 @@ msgstr "Bewegung reduzieren"
 msgctxt "setting:layout.reduce-motion"
 msgid "true: no fades on hover and popups."
 msgstr "true: kein Überblenden bei Hover und Popups."
+
+#: crates/gezik-config/templates/settings.toml
+#, fuzzy
+msgctxt "setting:layout.background-picture"
+msgid "Background picture"
+msgstr "Hintergrundbild"
+
+#: crates/gezik-config/templates/settings.toml
+#, fuzzy
+msgctxt "setting:layout.background-picture"
+msgid "A picture behind the window: the full path of a png, jpg, webp, gif or bmp file, or one with a token (\"{pictures}/sea.jpg\"); empty = none."
+msgstr "Ein Bild hinter dem Fenster: der vollständige Pfad einer png-, jpg-, webp-, gif- oder bmp-Datei oder einer mit Platzhalter (\"{pictures}/sea.jpg\"); leer = keins."
+
+#: crates/gezik-config/templates/settings.toml
+#, fuzzy
+msgctxt "setting:layout.background-opacity"
+msgid "Background opacity"
+msgstr "Deckkraft des Hintergrundbilds"
+
+#: crates/gezik-config/templates/settings.toml
+#, fuzzy
+msgctxt "setting:layout.background-opacity"
+msgid "How much of the picture shows through the theme's background, in percent: 5 to 35."
+msgstr "Wie viel vom Bild durch den Hintergrund des Designs scheint, in Prozent: 5 bis 35."
 
 #: crates/gezik-config/templates/settings.toml
 #, fuzzy

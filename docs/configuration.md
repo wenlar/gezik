@@ -79,11 +79,22 @@ The top of `settings.toml` holds:
   globe person` (an unknown value warns and is ignored). Gezik updates this list when you pin,
   unpin, rename, group, colour or reorder; the rest of the file, including your comments, is kept.
 
+- `[layout] background-picture` — a picture behind the window's content (empty, the default:
+  none): the full path of a png, jpg, webp, gif or bmp file, or one with a token
+  (`"{pictures}/sea.jpg"`). It fills the window, centred and cut to its shape.
+  `background-opacity` is how much of it shows through the theme's background, in percent: 5 to
+  35 (default 20). It goes no higher because text has to stay readable on any picture. A file
+  that cannot be read (missing, damaged, wider or taller than 8192 pixels) leaves the plain background
+  and a notice in the status bar; a picture changed under the same name shows after the next
+  change of these settings, the theme or the window's size.
+
 ```toml
 [layout]
 sidebar = "left"          # left | right | hidden
 density = "comfortable"   # compact | comfortable
 reduce-motion = false     # true: no fades on hover and popups
+background-picture = ""   # a picture's full path, or "{pictures}/sea.jpg"
+background-opacity = 20   # percent, 5-35
 ```
 
 Changes apply as soon as you save; no restart needed. Problems (a typo, an invalid
@@ -106,6 +117,10 @@ shows its default, marked "default".
   other comments, the keys Gezik does not know and Windows line breaks. Typed values are
   written on Enter or when the field is left. A value Gezik would not read (a number out of
   range, a speed it does not understand) is not written; the line at the bottom says why.
+- The background picture's opacity is a slider: drag it, or Left and Right (one), Page Up and Page
+  Down (five), Home and End. It is written when the button or the key comes up. Its path is
+  typed or pasted, or **Browse…** beside it opens the system's file dialog (on Linux the desktop
+  portal's, else zenity's or kdialog's); **Clear** takes the picture away.
 - Pointing at a theme in the theme list shows it in every window until the pointer leaves.
 - Keyboard: Tab goes through the page list (Up and Down choose a page), the search box and the
   rows; Ctrl+PageDown, Ctrl+PageUp and Ctrl+Tab change the page; Esc closes an open list, else

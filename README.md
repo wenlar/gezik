@@ -80,7 +80,7 @@ sidebar = "left"          # left | right | hidden
 density = "comfortable"   # compact | comfortable
 ```
 
-A theme only needs the values it changes. An accent alone also recolors the selection, focus ring and progress bars.
+A theme only needs the values it changes. An accent alone also recolors the selection, focus ring and progress bars. A picture of yours can lie behind the window (Settings ▸ Appearance ▸ Background picture, off by default).
 
 ```toml
 # themes/sunset.toml

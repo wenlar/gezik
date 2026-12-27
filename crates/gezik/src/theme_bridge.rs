@@ -31,6 +31,7 @@ pub fn apply(window: &AppWindow, theme: &ResolvedTheme) {
     CURRENT.with(|c| *c.borrow_mut() = Some(theme.clone()));
     crate::preview::with_current(|p| p.retheme(theme));
     crate::settings_window::retheme(theme);
+    crate::backdrop::refresh(window);
 }
 
 /// Makes the next frame redraw the whole window: the window's background (`Theme.chrome`,

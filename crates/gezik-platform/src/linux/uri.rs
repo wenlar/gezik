@@ -6,7 +6,7 @@
 use std::path::{Path, PathBuf};
 
 /// The bytes of `path` (on Linux a path is bytes; elsewhere, for the tests, its UTF-8).
-fn path_bytes(path: &Path) -> Vec<u8> {
+pub(crate) fn path_bytes(path: &Path) -> Vec<u8> {
     #[cfg(unix)]
     {
         use std::os::unix::ffi::OsStrExt;

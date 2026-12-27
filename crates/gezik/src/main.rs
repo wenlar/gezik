@@ -4,6 +4,7 @@
 mod actions;
 mod admin;
 mod archives;
+mod backdrop;
 mod batch_rename;
 mod checksums;
 mod cli;
@@ -226,8 +227,9 @@ fn mono_font() -> &'static str {
 
 /// What a window shows of the settings: the theme, the notice, the sidebar and the menus.
 fn apply_to_window(window: &AppWindow, loaded: &Loaded) {
-    if let Some(theme) = &loaded.theme {
-        theme_bridge::apply(window, theme);
+    match &loaded.theme {
+        Some(theme) => theme_bridge::apply(window, theme),
+        None => backdrop::refresh(window),
     }
     theme_bridge::set_reduce_motion(window, loaded.settings.reduce_motion);
     window.set_notice(notice_text(&loaded.warnings).into());
@@ -916,6 +918,21 @@ fn notice_text(warnings: &[Warning]) -> String {
         // TRANSLATORS: {0} is the first notice, {n} how many more there are.
         [first, rest @ ..] => gezik_i18n::tn!("{0} (+{n} more)" | "{0} (+{n} more)", rest.len(), first),
     }
+}
+
+/// Shows (and prints) a problem found after the settings were applied, until they are applied
+/// again.
+fn add_warning(warning: Warning) {
+    let Some(loaded) = windows::loaded() else { return };
+    if loaded.warnings.contains(&warning) {
+        return;
+    }
+    eprintln!("gezik: {warning}");
+    let mut loaded = Loaded::clone(&loaded);
+    loaded.warnings.push(warning);
+    let notice = notice_text(&loaded.warnings);
+    windows::set_loaded(loaded);
+    windows::for_each(|window| window.set_notice(notice.as_str().into()));
 }
 
 /// The native window only exists once the event loop runs (not yet on the first tick),

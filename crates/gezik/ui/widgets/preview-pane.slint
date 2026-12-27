@@ -132,9 +132,9 @@ export global PreviewActions {
     in property <image> frame;
 }
 
-// A bar to drag along (the player's position and volume): `moved-to` gets 0–1, `done` on
-// release.
-component Track inherits TouchArea {
+// A bar to drag along (the player's position and volume, a percentage in Settings): `moved-to`
+// gets 0–1, `done` on release.
+export component Track inherits TouchArea {
     in property <float> value;
     in property <string> label;
     callback moved-to(float, bool);
