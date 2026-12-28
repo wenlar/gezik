@@ -30,9 +30,9 @@ fn root() -> &'static Path {
 /// The fake worker that `cargo test` builds with the examples (as a program, not a test:
 /// `target/<profile>/examples/fake_pdf_worker[.exe]`).
 fn fake() -> PathBuf {
-    let deps = std::env::current_exe().unwrap().parent().unwrap().to_path_buf();
+    let exe = std::env::current_exe().unwrap();
     let name = format!("fake_pdf_worker{}", std::env::consts::EXE_SUFFIX);
-    let path = deps.parent().unwrap().join("examples").join(name);
+    let path = exe.ancestors().map(|dir| dir.join("examples").join(&name)).find(|p| p.is_file()).unwrap_or_default();
     assert!(
         path.is_file(),
         "{} is missing: run `cargo test -p gezik-batch` (it builds the examples; `--test pdf_client` alone does not)",

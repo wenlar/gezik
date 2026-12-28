@@ -885,7 +885,7 @@ fn browse(open: &Open, choose: impl FnOnce(Vec<PathBuf>, ChosenPicture) -> Resul
     // Gezik's own copy (a bare name) says nothing about where the user's pictures are.
     let own = gezik_config::paths::is_background_name(&now);
     let near = dirs.expand(&now).parent().filter(|_| !own).map(PathBuf::from);
-    let folders = near.into_iter().chain([dirs.expand("{pictures}")]).collect();
+    let folders = near.into_iter().chain([dirs.expand("{pictures}")]).filter(|folder| folder.is_absolute()).collect();
     let done = Box::new(move |result| {
         let _ = slint::invoke_from_event_loop(move || chosen(number, result));
     });
@@ -2004,7 +2004,10 @@ pub(crate) mod tests {
         let press = || {
             browse(&current().unwrap(), |folders, _done| {
                 asked.set(asked.get() + 1);
-                assert!(folders.last().is_some_and(|f| f.is_absolute()), "Pictures at the end: {folders:?}");
+                assert!(
+                    folders.iter().all(|f| f.is_absolute()),
+                    "a system without a Pictures folder gives none: {folders:?}"
+                );
                 is_open.set(true);
                 Ok(Box::new(StandIn(is_open.clone())))
             });
