@@ -420,7 +420,7 @@ fn real(text: &str) -> Option<f64> {
     let text = text.strip_prefix("f/").or_else(|| text.strip_prefix("F/")).unwrap_or(text);
     if let Some((n, d)) = text.split_once('/') {
         let (n, d): (f64, f64) = (number_part(n.trim()).parse().ok()?, number_part(d.trim()).parse().ok()?);
-        return (d != 0.0).then(|| n / d);
+        return (d != 0.0).then_some(n / d);
     }
     number_part(text).replace(',', "").parse().ok()
 }
