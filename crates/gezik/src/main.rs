@@ -5,6 +5,7 @@ mod actions;
 mod admin;
 mod archives;
 mod backdrop;
+mod background;
 mod batch_rename;
 mod checksums;
 mod cli;
@@ -1337,6 +1338,7 @@ fn main() -> Result<(), slint::PlatformError> {
                     // Quitting: what the other parts changed lately is written too (a saved
                     // filter, a pin or a default just sent to settings.toml as well).
                     store.flush_state();
+                    background::flush();
                     store.flush_settings();
                     // What waits for the cloud goes now (3 s at most; spec 17 §5.2).
                     cloud_sync::at_close();

@@ -1227,6 +1227,24 @@ msgstr "舒适"
 
 #: crates/gezik-config/src/schema/table.rs
 #, fuzzy
+msgctxt "choice:layout.background-fit"
+msgid "cover"
+msgstr "填满"
+
+#: crates/gezik-config/src/schema/table.rs
+#, fuzzy
+msgctxt "choice:layout.background-fit"
+msgid "contain"
+msgstr "适应"
+
+#: crates/gezik-config/src/schema/table.rs
+#, fuzzy
+msgctxt "choice:layout.background-fit"
+msgid "stretch"
+msgstr "拉伸"
+
+#: crates/gezik-config/src/schema/table.rs
+#, fuzzy
 msgctxt "choice:view.icons"
 msgid "system"
 msgstr "系统"
@@ -1539,8 +1557,13 @@ msgstr "{0}：应为 \"compact\" 或 \"comfortable\"，实际为“{1}”"
 
 #: crates/gezik-config/src/settings.rs
 #, fuzzy
-msgid "{0}: \"{1}\" must be a full path (it is ignored)"
-msgstr "{0}：“{1}”必须是完整路径（已忽略）"
+msgid "{0}: expected \"cover\", \"contain\" or \"stretch\", got \"{1}\""
+msgstr "{0}：应为 \"cover\"、\"contain\" 或 \"stretch\"，实际为 \"{1}\""
+
+#: crates/gezik-config/src/settings.rs
+#, fuzzy
+msgid "{0}: \"{1}\" must be a full path or the name of a file in the backgrounds folder (it is ignored)"
+msgstr "{0}：\"{1}\" 必须是完整路径或 backgrounds 文件夹中文件的名称（已忽略）"
 
 #: crates/gezik-config/src/settings.rs
 #: crates/gezik-config/src/theme.rs
@@ -1577,6 +1600,11 @@ msgstr "{0}：应为表，实际为 {1}"
 #, fuzzy
 msgid "\"off\", \"local\" or \"all\""
 msgstr "\"off\"、\"local\" 或 \"all\""
+
+#: crates/gezik-config/src/settings.rs
+#, fuzzy
+msgid "{0}: \"{1}\" must be a full path (it is ignored)"
+msgstr "{0}：“{1}”必须是完整路径（已忽略）"
 
 #: crates/gezik-config/src/settings.rs
 #, fuzzy
@@ -6517,7 +6545,6 @@ msgid "The name is not valid UTF-8"
 msgstr "名称不是有效的 UTF-8"
 
 #: crates/gezik-platform/src/mac/info.rs
-#: crates/gezik/src/settings_window.rs
 #, fuzzy
 msgid "The path is not valid UTF-8"
 msgstr "路径不是有效的 UTF-8"
@@ -7363,6 +7390,23 @@ msgstr "添加"
 #, fuzzy
 msgid "Cannot read {0}: {1}"
 msgstr "无法读取 {0}：{1}"
+
+#. {0} is a setting's title, {1} why its value is refused.
+#: crates/gezik/src/background.rs
+#: crates/gezik/src/settings_window.rs
+#, fuzzy
+msgid "{0}: {1} — not written"
+msgstr "{0}：{1} — 未写入"
+
+#: crates/gezik/src/background.rs
+#, fuzzy
+msgid "not a file"
+msgstr "不是文件"
+
+#: crates/gezik/src/background.rs
+#, fuzzy
+msgid "larger than {} MB"
+msgstr "大于 {} MB"
 
 #: crates/gezik/src/batch_rename.rs
 #, fuzzy
@@ -12858,12 +12902,6 @@ msgstr "恢复为共享值"
 msgid "Only on this computer now"
 msgstr "现在仅用于此电脑"
 
-#. {0} is a setting's title, {1} why its value is refused.
-#: crates/gezik/src/settings_window.rs
-#, fuzzy
-msgid "{0}: {1} — not written"
-msgstr "{0}：{1} — 未写入"
-
 #: crates/gezik/src/settings_window.rs
 #, fuzzy
 msgid "Cannot open the file chooser: {}"
@@ -16361,8 +16399,20 @@ msgstr "背景图片"
 #: crates/gezik-config/templates/settings.toml
 #, fuzzy
 msgctxt "setting:layout.background-picture"
-msgid "A picture behind the window: the full path of a png, jpg, webp, gif or bmp file, or one with a token (\"{pictures}/sea.jpg\"); empty = none."
-msgstr "窗口后面的图片：png、jpg、webp、gif 或 bmp 文件的完整路径，或带标记的路径（\"{pictures}/sea.jpg\"）；留空 = 无。"
+msgid "A picture behind the window (png, jpg, webp, gif or bmp); empty = none. Gezik copies the one chosen in Settings into its backgrounds folder and writes the copy's name here. A full path written in settings.toml, or one with a token (\"{pictures}/sea.jpg\"), is used where it is."
+msgstr "窗口后面的图片（png、jpg、webp、gif 或 bmp）；空 = 无。Gezik 会把在设置中选择的图片复制到 backgrounds 文件夹，并在此写入副本的名称。在 settings.toml 中写入的完整路径或带标记的路径（\"{pictures}/sea.jpg\"）则在原处使用。"
+
+#: crates/gezik-config/templates/settings.toml
+#, fuzzy
+msgctxt "setting:layout.background-fit"
+msgid "Background fit"
+msgstr "背景适应方式"
+
+#: crates/gezik-config/templates/settings.toml
+#, fuzzy
+msgctxt "setting:layout.background-fit"
+msgid "cover (fills the window, the edges cut off) | contain (the whole picture) | stretch (fills the window, distorted)"
+msgstr "cover（填满窗口，裁去边缘）| contain（完整图片）| stretch（填满窗口，会变形）"
 
 #: crates/gezik-config/templates/settings.toml
 #, fuzzy
@@ -17066,6 +17116,10 @@ msgctxt "setting:commands"
 msgid "Commands"
 msgstr "命令"
 
+#~ #, fuzzy
+#~ msgctxt "setting:layout.background-picture"
+#~ msgid "A picture behind the window: the full path of a png, jpg, webp, gif or bmp file, or one with a token (\"{pictures}/sea.jpg\"); empty = none."
+#~ msgstr "窗口后面的图片：png、jpg、webp、gif 或 bmp 文件的完整路径，或带标记的路径（\"{pictures}/sea.jpg\"）；留空 = 无。"
 #~ #, fuzzy
 #~ msgid "Small icons"
 #~ msgstr "小图标"

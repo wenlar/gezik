@@ -1240,6 +1240,24 @@ msgstr "bequem"
 
 #: crates/gezik-config/src/schema/table.rs
 #, fuzzy
+msgctxt "choice:layout.background-fit"
+msgid "cover"
+msgstr "füllen"
+
+#: crates/gezik-config/src/schema/table.rs
+#, fuzzy
+msgctxt "choice:layout.background-fit"
+msgid "contain"
+msgstr "einpassen"
+
+#: crates/gezik-config/src/schema/table.rs
+#, fuzzy
+msgctxt "choice:layout.background-fit"
+msgid "stretch"
+msgstr "strecken"
+
+#: crates/gezik-config/src/schema/table.rs
+#, fuzzy
 msgctxt "choice:view.icons"
 msgid "system"
 msgstr "System"
@@ -1552,8 +1570,13 @@ msgstr "{0}: \"compact\" oder \"comfortable\" erwartet, \"{1}\" erhalten"
 
 #: crates/gezik-config/src/settings.rs
 #, fuzzy
-msgid "{0}: \"{1}\" must be a full path (it is ignored)"
-msgstr "{0}: \"{1}\" muss ein vollständiger Pfad sein (wird ignoriert)"
+msgid "{0}: expected \"cover\", \"contain\" or \"stretch\", got \"{1}\""
+msgstr "{0}: \"cover\", \"contain\" oder \"stretch\" erwartet, erhalten: \"{1}\""
+
+#: crates/gezik-config/src/settings.rs
+#, fuzzy
+msgid "{0}: \"{1}\" must be a full path or the name of a file in the backgrounds folder (it is ignored)"
+msgstr "{0}: \"{1}\" muss ein vollständiger Pfad oder der Name einer Datei im Ordner backgrounds sein (wird ignoriert)"
 
 #: crates/gezik-config/src/settings.rs
 #: crates/gezik-config/src/theme.rs
@@ -1590,6 +1613,11 @@ msgstr "{0}: Tabelle erwartet, {1} erhalten"
 #, fuzzy
 msgid "\"off\", \"local\" or \"all\""
 msgstr "\"off\", \"local\" oder \"all\""
+
+#: crates/gezik-config/src/settings.rs
+#, fuzzy
+msgid "{0}: \"{1}\" must be a full path (it is ignored)"
+msgstr "{0}: \"{1}\" muss ein vollständiger Pfad sein (wird ignoriert)"
 
 #: crates/gezik-config/src/settings.rs
 #, fuzzy
@@ -6574,7 +6602,6 @@ msgid "The name is not valid UTF-8"
 msgstr "Der Name ist kein gültiges UTF-8"
 
 #: crates/gezik-platform/src/mac/info.rs
-#: crates/gezik/src/settings_window.rs
 #, fuzzy
 msgid "The path is not valid UTF-8"
 msgstr "Der Pfad ist kein gültiges UTF-8"
@@ -7425,6 +7452,23 @@ msgstr "Hinzufügen"
 #, fuzzy
 msgid "Cannot read {0}: {1}"
 msgstr "{0} nicht lesbar: {1}"
+
+#. {0} is a setting's title, {1} why its value is refused.
+#: crates/gezik/src/background.rs
+#: crates/gezik/src/settings_window.rs
+#, fuzzy
+msgid "{0}: {1} — not written"
+msgstr "{0}: {1} — nicht geschrieben"
+
+#: crates/gezik/src/background.rs
+#, fuzzy
+msgid "not a file"
+msgstr "keine Datei"
+
+#: crates/gezik/src/background.rs
+#, fuzzy
+msgid "larger than {} MB"
+msgstr "größer als {} MB"
 
 #: crates/gezik/src/batch_rename.rs
 #, fuzzy
@@ -13027,12 +13071,6 @@ msgstr "Wieder der gemeinsame Wert"
 msgid "Only on this computer now"
 msgstr "Jetzt nur auf diesem Computer"
 
-#. {0} is a setting's title, {1} why its value is refused.
-#: crates/gezik/src/settings_window.rs
-#, fuzzy
-msgid "{0}: {1} — not written"
-msgstr "{0}: {1} — nicht geschrieben"
-
 #: crates/gezik/src/settings_window.rs
 #, fuzzy
 msgid "Cannot open the file chooser: {}"
@@ -16578,8 +16616,20 @@ msgstr "Hintergrundbild"
 #: crates/gezik-config/templates/settings.toml
 #, fuzzy
 msgctxt "setting:layout.background-picture"
-msgid "A picture behind the window: the full path of a png, jpg, webp, gif or bmp file, or one with a token (\"{pictures}/sea.jpg\"); empty = none."
-msgstr "Ein Bild hinter dem Fenster: der vollständige Pfad einer png-, jpg-, webp-, gif- oder bmp-Datei oder einer mit Platzhalter (\"{pictures}/sea.jpg\"); leer = keins."
+msgid "A picture behind the window (png, jpg, webp, gif or bmp); empty = none. Gezik copies the one chosen in Settings into its backgrounds folder and writes the copy's name here. A full path written in settings.toml, or one with a token (\"{pictures}/sea.jpg\"), is used where it is."
+msgstr "Ein Bild hinter dem Fenster (png, jpg, webp, gif oder bmp); leer = keines. Gezik kopiert das in den Einstellungen gewählte in seinen Ordner backgrounds und schreibt den Namen der Kopie hierher. Ein in settings.toml geschriebener vollständiger Pfad oder einer mit Token (\"{pictures}/sea.jpg\") wird an Ort und Stelle verwendet."
+
+#: crates/gezik-config/templates/settings.toml
+#, fuzzy
+msgctxt "setting:layout.background-fit"
+msgid "Background fit"
+msgstr "Hintergrundanpassung"
+
+#: crates/gezik-config/templates/settings.toml
+#, fuzzy
+msgctxt "setting:layout.background-fit"
+msgid "cover (fills the window, the edges cut off) | contain (the whole picture) | stretch (fills the window, distorted)"
+msgstr "cover (füllt das Fenster, Ränder abgeschnitten) | contain (das ganze Bild) | stretch (füllt das Fenster, verzerrt)"
 
 #: crates/gezik-config/templates/settings.toml
 #, fuzzy
@@ -17283,6 +17333,10 @@ msgctxt "setting:commands"
 msgid "Commands"
 msgstr "Befehle"
 
+#~ #, fuzzy
+#~ msgctxt "setting:layout.background-picture"
+#~ msgid "A picture behind the window: the full path of a png, jpg, webp, gif or bmp file, or one with a token (\"{pictures}/sea.jpg\"); empty = none."
+#~ msgstr "Ein Bild hinter dem Fenster: der vollständige Pfad einer png-, jpg-, webp-, gif- oder bmp-Datei oder einer mit Platzhalter (\"{pictures}/sea.jpg\"); leer = keins."
 #~ #, fuzzy
 #~ msgid "Small icons"
 #~ msgstr "Kleine Symbole"

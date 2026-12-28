@@ -178,6 +178,16 @@ pub const FIELDS: &[Field] = &[
     ),
     f(Some("layout"), "reduce-motion", Appearance, Bool),
     f(Some("layout"), "background-picture", Appearance, Path),
+    f(
+        Some("layout"),
+        "background-fit",
+        Appearance,
+        Choice(&[
+            tx!("choice:layout.background-fit" => "cover"),
+            tx!("choice:layout.background-fit" => "contain"),
+            tx!("choice:layout.background-fit" => "stretch"),
+        ]),
+    ),
     // The range is settings.rs' `BACKGROUND_OPACITY_RANGE` (this file knows only std; a test
     // binds the two).
     f(Some("layout"), "background-opacity", Appearance, Percent(5, 35)),

@@ -1,8 +1,8 @@
 //! The picture behind the main window (`[layout] background-picture`, off by default).
 //!
-//! Each window keeps one opaque copy: scaled and cut to its size in pixels, the theme's
+//! Each window keeps one opaque copy: scaled to its size in pixels as `background-fit` says, the theme's
 //! background mixed in already, so drawing it is copying pixels and a line it covers draws
-//! nothing under it. A thread decodes the file for each new size, picture, opacity or theme
+//! nothing under it. A thread decodes the file for each new size, picture, fit, opacity or theme
 //! background, once those have held still for [`SETTLE`]; the decoded original goes with it.
 //! While a new size is on its way the old copy is stretched over the window (app.slint).
 
@@ -15,6 +15,7 @@ use std::time::Duration;
 use gezik_config::theme::ResolvedTheme;
 use gezik_config::theme_rules::muted_on_picture;
 use gezik_config::{Color, Warning};
+use gezik_core::view::PictureFit;
 use gezik_i18n::t;
 use slint::{ComponentHandle, Image, Rgb8Pixel, SharedPixelBuffer, Timer, TimerMode};
 
@@ -28,6 +29,7 @@ const SETTLE: Duration = Duration::from_millis(150);
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct Wanted {
     path: PathBuf,
+    fit: PictureFit,
     percent: u32,
     ground: Color,
     size: (u32, u32),
@@ -85,7 +87,11 @@ fn wanted(window: &AppWindow) -> Option<(Wanted, ResolvedTheme)> {
     let theme = theme_bridge::current()?;
     let size = window.window().size();
     let wanted = Wanted {
-        path: gezik_config::paths::KnownDirs::system().expand(&settings.background_picture),
+        path: gezik_config::paths::background_path(
+            &settings.background_picture,
+            windows::config().as_ref().map_or(std::path::Path::new(""), |store| store.local_dir()),
+        ),
+        fit: settings.background_fit,
         percent: settings.background_opacity,
         ground: theme.colors.background,
         size: (size.width, size.height),
@@ -117,7 +123,7 @@ fn work(id: WindowId, job: &Weak<Wanted>) {
     static ONE: Mutex<()> = Mutex::new(());
     let _one = gezik_config::lock(&ONE);
     let Some(wanted) = job.upgrade() else { return };
-    let made = gezik_platform::decode_cover(&wanted.path, wanted.size.0, wanted.size.1)
+    let made = gezik_platform::decode_fitted(&wanted.path, wanted.size.0, wanted.size.1, wanted.fit)
         .map(|picture| blend(&picture.pixels, wanted.size, wanted.ground, wanted.percent));
     windows::post(id, move || done(&wanted, made));
 }
@@ -132,6 +138,8 @@ fn done(wanted: &Arc<Wanted>, made: Result<SharedPixelBuffer<Rgb8Pixel>, String>
     windows::with_window(id, |window| match made {
         Ok(copy) => {
             window.set_backdrop(Image::from_rgb8(copy));
+            window.set_backdrop_contained(wanted.fit == PictureFit::Contain);
+            window.set_backdrop_stretched(wanted.fit == PictureFit::Stretch);
             window.global::<Theme>().set_backdrop(true);
             if let Some(theme) = theme_bridge::current() {
                 set_muted(window, &theme, wanted.percent);
@@ -205,7 +213,11 @@ mod tests {
 
     /// The settings as if settings.toml had `path` (and the dark theme).
     fn set(window: &AppWindow, path: &str) {
-        let settings = Settings { background_picture: path.to_owned(), ..Settings::default() };
+        set_fitted(window, path, PictureFit::Cover);
+    }
+
+    fn set_fitted(window: &AppWindow, path: &str, background_fit: PictureFit) {
+        let settings = Settings { background_picture: path.to_owned(), background_fit, ..Settings::default() };
         let loaded = Loaded { settings, ..resolve(&ConfigFiles::default(), true) };
         windows::set_loaded(loaded.clone());
         theme_bridge::apply(window, loaded.theme.as_ref().unwrap());
@@ -216,7 +228,7 @@ mod tests {
         load();
         let backdrop = CURRENT.with(Slot::current).unwrap();
         let wanted = backdrop.wanted.borrow().clone().unwrap();
-        let made = gezik_platform::decode_cover(&wanted.path, wanted.size.0, wanted.size.1)
+        let made = gezik_platform::decode_fitted(&wanted.path, wanted.size.0, wanted.size.1, wanted.fit)
             .map(|picture| blend(&picture.pixels, wanted.size, wanted.ground, wanted.percent));
         done(&wanted, made);
         wanted
@@ -255,6 +267,22 @@ mod tests {
         arrive();
         done(&first, Ok(SharedPixelBuffer::new(64, 48)));
         assert_eq!(shown(), (true, 100, 48));
+
+        // Another fit, live: a new copy; what is free of the picture is exactly the background.
+        set_fitted(&window, good.to_str().unwrap(), PictureFit::Contain);
+        assert!(shown().0 && !window.get_backdrop_contained(), "the old copy until then");
+        last_adapter().set_size(slint::PhysicalSize::new(100, 100));
+        let wanted = arrive();
+        assert!(window.get_backdrop_contained());
+        let ground = Rgb8Pixel { r: wanted.ground.r, g: wanted.ground.g, b: wanted.ground.b };
+        for (y, line) in window.get_backdrop().to_rgb8().unwrap().as_slice().chunks(100).enumerate() {
+            let plain = line.iter().filter(|p| **p == ground).count();
+            assert_eq!(plain, if (25..75).contains(&y) { 0 } else { 100 }, "line {y}");
+        }
+        set_fitted(&window, good.to_str().unwrap(), PictureFit::Stretch);
+        arrive();
+        assert!(window.get_backdrop_stretched() && !window.get_backdrop_contained());
+        assert!(window.get_backdrop().to_rgb8().unwrap().as_slice().iter().all(|p| *p != ground));
 
         // Another theme: its text is not drawn on the old theme's copy.
         let light = gezik_config::theme::resolve_theme("light", &Default::default(), &mut Vec::new()).unwrap();
@@ -296,12 +324,49 @@ mod tests {
             }
             window.set_backdrop(Image::from_rgb8(copy.clone()));
             window.global::<Theme>().set_backdrop(true);
-            turn();
-            let mut frame = vec![Pixel(0); (w * h) as usize];
-            draw(&adapter, &mut frame, w as usize, RepaintBufferType::NewBuffer);
-            let same = frame.iter().zip(copy.as_slice()).filter(|(f, c)| f.0 == Pixel::from_rgb(c.r, c.g, c.b).0);
-            let same = same.count() * 100 / frame.len();
-            assert!(same > 80, "scale {scale}: {same} % of the window shows the copy as it is");
+            for (contained, stretched) in [(false, false), (true, false), (false, true)] {
+                window.set_backdrop_contained(contained);
+                window.set_backdrop_stretched(stretched);
+                turn();
+                let mut frame = vec![Pixel(0); (w * h) as usize];
+                adapter.request_redraw();
+                draw(&adapter, &mut frame, w as usize, RepaintBufferType::NewBuffer);
+                let same = frame.iter().zip(copy.as_slice()).filter(|(f, c)| f.0 == Pixel::from_rgb(c.r, c.g, c.b).0);
+                let same = same.count() * 100 / frame.len();
+                assert!(same > 80, "scale {scale}, {contained} {stretched}: {same} % shows the copy as it is");
+            }
+        }
+    }
+
+    /// While a resize waits, a contained picture's old copy lies whole in the new shape, and
+    /// beside it is the theme's background as in the copy.
+    #[test]
+    fn beside_a_contained_picture_s_old_copy_is_the_background() {
+        let (_, weak) = window();
+        let window = weak.upgrade().unwrap();
+        let theme = window.global::<Theme>();
+        theme.set_background(slint::Color::from_rgb_u8(1, 2, 3));
+        theme.set_chrome(slint::Color::from_rgb_u8(200, 0, 0));
+        window.show().unwrap();
+        let adapter = last_adapter();
+        let mut copy = SharedPixelBuffer::<Rgb8Pixel>::new(400, 600);
+        copy.make_mut_slice().fill(Rgb8Pixel { r: 9, g: 99, b: 9 });
+        window.set_backdrop(Image::from_rgb8(copy));
+        window.set_backdrop_contained(true);
+        theme.set_backdrop(true);
+        let (w, h) = (1200_usize, 600_usize);
+        adapter.set_size(slint::PhysicalSize::new(w as u32, h as u32));
+        turn();
+        let mut frame = vec![Pixel(0); w * h];
+        draw(&adapter, &mut frame, w, RepaintBufferType::NewBuffer);
+        let count = |from: usize, to: usize, (r, g, b)| {
+            let line = |y: usize| frame[y * w + from..y * w + to].iter();
+            (0..h).flat_map(line).filter(|p| **p == Pixel::from_rgb(r, g, b)).count() * 100 / ((to - from) * h)
+        };
+        assert!(count(400, 800, (9, 99, 9)) > 60, "{} %", count(400, 800, (9, 99, 9)));
+        for (from, to) in [(0, 400), (800, w)] {
+            assert_eq!(count(from, to, (9, 99, 9)) + count(from, to, (200, 0, 0)), 0);
+            assert!(count(from, to, (1, 2, 3)) > 50, "{} %", count(from, to, (1, 2, 3)));
         }
     }
 
@@ -480,6 +545,25 @@ mod tests {
             png.save(out.join(format!("{name}.png"))).unwrap();
         };
         let size = (1100, 700);
+        // A tall poster with a white frame and a circle: cut off, whole or distorted at a glance.
+        let poster = root.join("poster.png");
+        image::RgbImage::from_fn(600, 1000, |x, y| {
+            let circle = (f64::from(x) - 300.0).hypot(f64::from(y) - 500.0) < 170.0;
+            image::Rgb(if circle || !(30..570).contains(&x) || !(30..970).contains(&y) {
+                [255, 255, 255]
+            } else if y / 100 % 2 == 0 {
+                [255, 120, 0]
+            } else {
+                [0, 90, 255]
+            })
+        })
+        .save(&poster)
+        .unwrap();
+        for fit in ["cover", "contain", "stretch"] {
+            let picture = format!("background-picture = '{}'\nbackground-fit = \"{fit}\"", poster.display());
+            apply(&format!("theme = \"dark\"\n[layout]\n{picture}\nbackground-opacity = 35\n"));
+            save(&adapter, &format!("dark-fit-{fit}"), size);
+        }
         for theme in ["dark", "light"] {
             for mode in ["list", "grid"] {
                 for (opacity, label) in [(0, "off"), (20, "default"), (35, "max")] {
@@ -498,8 +582,8 @@ mod tests {
             save(&adapter, &format!("{theme}-list-scrolled"), size);
             crate::dual::open(None);
             save(&adapter, &format!("{theme}-two-panes-max"), size);
-            // Settings, without a path and with one (no folder of this computer in the picture).
-            for (name, path) in [("settings-empty", ""), ("settings", "D:/Pictures/sea.jpg")] {
+            // Settings, without a picture and with one.
+            for (name, path) in [("settings-empty", ""), ("settings", "sea.jpg")] {
                 apply(&format!("theme = \"{theme}\"\n[layout]\nbackground-picture = '{path}'\n"));
                 crate::settings_window::tests::open_appearance();
                 save(&last_adapter(), &format!("{theme}-{name}"), (820, 1300));

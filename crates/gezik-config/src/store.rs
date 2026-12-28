@@ -311,6 +311,23 @@ impl ConfigStore {
         self.views.flush();
     }
 
+    /// What settings.toml and settings.local.toml have as the background picture; `None` if one
+    /// of them does not read (or the sync folder is away).
+    pub fn written_backgrounds(&self) -> Option<Vec<String>> {
+        let mut found = Vec::new();
+        for (path, needed) in [(self.settings_path(), self.is_synced()), (self.local.join(LOCAL_SETTINGS), false)] {
+            let text = match read_text(&path) {
+                Ok(text) => text,
+                Err(err) if err.kind() == io::ErrorKind::NotFound && !needed => continue,
+                Err(_) => return None,
+            };
+            let table = text.parse::<toml::Table>().ok()?;
+            let picture = table.get("layout").and_then(|layout| layout.get("background-picture")?.as_str());
+            found.extend(picture.map(|text| crate::settings::background_text(text).to_owned()));
+        }
+        Some(found)
+    }
+
     /// Whether a change to `path` should reload the config: `settings.toml` or a theme
     /// file, but not `state.toml` or editor temp files. With a sync folder also the folder itself
     /// (it came back), a conflicting copy at its top, and settings.local.toml.

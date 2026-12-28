@@ -361,8 +361,9 @@ shell-args = []           # before the command, for a full path
   name them too: `columns = ["artist", "album", "track", "duration"]`, `sort = "track"`,
   `group = "album"`.
 - **Background picture** (Settings ▸ Appearance, `[layout] background-picture`; off by default):
-  a picture of yours, chosen with **Browse…**, behind the file list, the sidebar, the tabs and the toolbar, mixed into the
-  theme's background so that text stays readable. Popups, dialogs, the preview, Quick Look and
+  a picture of yours, chosen with **Browse…** and kept as Gezik's own copy, behind the file list, the sidebar, the tabs and the toolbar, mixed into the
+  theme's background so that text stays readable. It fills the window, shows whole or is
+  stretched (`background-fit`). Popups, dialogs, the preview, Quick Look and
   Settings keep their plain background.
 
 ```toml

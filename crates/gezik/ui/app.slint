@@ -76,6 +76,9 @@ export component AppWindow inherits Window {
     in-out property <string> title-text: "Gezik";
     // The picture behind the content, the background color mixed in (Theme.backdrop: there is one).
     in property <image> backdrop;
+    // How that copy was made (neither: cover).
+    in property <bool> backdrop-contained;
+    in property <bool> backdrop-stretched;
     title: root.title-text;
     icon: @image-url("../icons/gezik-64.png");
     preferred-width: 900px;
@@ -1133,6 +1136,10 @@ export component AppWindow inherits Window {
         }
     }
 
+    // What shows beside a contained picture's old copy during a resize, as in the copy itself.
+    if Theme.backdrop && root.backdrop-contained: Rectangle {
+        background: Theme.background;
+    }
     // One pixel for a pixel, except while a resize waits for its new copy.
     if Theme.backdrop: Image {
         x: 0;
@@ -1140,7 +1147,7 @@ export component AppWindow inherits Window {
         width: root.width;
         height: root.height;
         source: root.backdrop;
-        image-fit: cover;
+        image-fit: root.backdrop-contained ? contain : root.backdrop-stretched ? fill : cover;
         accessible-role: none;
     }
 

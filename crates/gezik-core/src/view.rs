@@ -92,6 +92,18 @@ impl IconMode {
     }
 }
 
+/// How the background picture sits in the window (`[layout] background-fit`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum PictureFit {
+    /// Fills the window, its aspect kept; what sticks out is cut off.
+    #[default]
+    Cover,
+    /// The whole picture, its aspect kept; the rest of the window stays plain.
+    Contain,
+    /// Fills the window, its aspect not kept.
+    Stretch,
+}
+
 /// How the date columns and the preview write a time (`[view] date-format`, spec 7.1).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub enum DateFormat {

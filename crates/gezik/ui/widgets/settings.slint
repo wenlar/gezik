@@ -131,7 +131,9 @@ component SettingLine inherits Rectangle {
 
     changed value => {
         bar.at = root.value.to-float();
-        if root.item.kind == 2 && field.has-focus {
+        // A picture's path becomes its copy's name once it is copied: typed again on leaving the
+        // field, the path would be copied again.
+        if root.item.kind == 2 && field.has-focus && !root.item.browse {
             if field.text != root.value {
                 root.say(@tr("{} changed in settings.toml: {}", root.item.title, root.value));
             }

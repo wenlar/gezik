@@ -26,6 +26,7 @@ use gezik_platform::choose_picture::Chosen;
 use slint::winit_030::{EventResult, WinitWindowAccessor, winit};
 use slint::{ComponentHandle, Model, ModelRc, SharedString, VecModel};
 
+use crate::background::Wish;
 use crate::settings_backup::Folders;
 use crate::{SettingItem, SettingsWindow, Theme};
 use shortcuts::Pressed;
@@ -341,7 +342,7 @@ fn value_change(field: &Field, literal: Option<String>) -> SettingsChange {
 }
 
 /// The one path with a Browse… button.
-const PICTURE: &str = "background-picture";
+const PICTURE: &str = crate::background::KEY;
 
 /// What Browse… hands the dialog, for its answer.
 type ChosenPicture = Box<dyn FnOnce(Chosen) + Send>;
@@ -356,6 +357,9 @@ struct Open {
     auto_status: RefCell<String>,
     /// The open file dialog of Browse… and its number. It closes when this goes.
     choosing: RefCell<Option<(u64, Box<dyn Any>)>>,
+    /// The picture path typed last, while it is copied: Enter and then leaving the field is one
+    /// choice.
+    typed: RefCell<String>,
 }
 
 thread_local! {
@@ -422,6 +426,7 @@ pub fn open() {
         previews: Cell::new(0),
         auto_status: RefCell::default(),
         choosing: RefCell::default(),
+        typed: RefCell::default(),
     });
     open.window.set_rows(ModelRc::from(open.rows.clone()));
     show_rows(&open, true);
@@ -520,6 +525,7 @@ fn set_pages(window: &SettingsWindow) {
 pub fn refresh(files: &ConfigFiles) {
     let Some(open) = current() else { return };
     set_pages(&open.window);
+    open.typed.take();
     with_settings(|settings| open.shown.borrow_mut().read(files, settings));
     open.shown.borrow_mut().pick_rows();
     show_rows(&open, false);
@@ -840,6 +846,16 @@ fn commit(open: &Open, i: usize, text: &str) {
     let change = open.shown.borrow().change_field(i, text);
     match change {
         Ok(Some(change)) => {
+            let picture = gezik_config::settings::background_text(text);
+            if FIELDS[i].key == PICTURE && !picture.is_empty() {
+                if open.typed.replace(picture.to_owned()) != picture
+                    && let Some(store) = crate::windows::config()
+                {
+                    say(open, "");
+                    keep_picture(Wish::Keep(gezik_config::paths::background_path(picture, store.local_dir())));
+                }
+                return;
+            }
             say(open, "");
             write(change);
         }
@@ -853,8 +869,8 @@ fn commit(open: &Open, i: usize, text: &str) {
 }
 
 /// Browse…: `choose` opens the system's file dialog in the first of the folders it gets that
-/// exists (the picture's, then Pictures), and hands back what closes the dialog when dropped.
-/// One dialog at a time; the window goes on meanwhile.
+/// exists (a picture's used where it is, then Pictures), and hands back what closes the dialog
+/// when dropped. One dialog at a time; the window goes on meanwhile.
 fn browse(open: &Open, choose: impl FnOnce(Vec<PathBuf>, ChosenPicture) -> Result<Box<dyn Any>, String>) {
     thread_local!(static LAST: Cell<u64> = const { Cell::new(0) });
     if open.choosing.borrow().is_some() {
@@ -865,8 +881,11 @@ fn browse(open: &Open, choose: impl FnOnce(Vec<PathBuf>, ChosenPicture) -> Resul
         last.get()
     });
     let dirs = gezik_config::paths::KnownDirs::system();
-    let now = with_settings(|settings| dirs.expand(&settings.background_picture));
-    let folders = now.parent().map(PathBuf::from).into_iter().chain([dirs.expand("{pictures}")]).collect();
+    let now = with_settings(|settings| settings.background_picture.clone());
+    // Gezik's own copy (a bare name) says nothing about where the user's pictures are.
+    let own = gezik_config::paths::is_background_name(&now);
+    let near = dirs.expand(&now).parent().filter(|_| !own).map(PathBuf::from);
+    let folders = near.into_iter().chain([dirs.expand("{pictures}")]).collect();
     let done = Box::new(move |result| {
         let _ = slint::invoke_from_event_loop(move || chosen(number, result));
     });
@@ -876,7 +895,7 @@ fn browse(open: &Open, choose: impl FnOnce(Vec<PathBuf>, ChosenPicture) -> Resul
     }
 }
 
-/// Dialog `number` ended: its picture is written as if typed. Nothing if Settings closed since.
+/// Dialog `number` ended: its picture is kept as a typed one is. Nothing if Settings closed since.
 fn chosen(number: u64, result: Chosen) {
     let Some(open) = current() else { return };
     let ours = open.choosing.borrow_mut().take_if(|(of, _)| *of == number);
@@ -885,11 +904,13 @@ fn chosen(number: u64, result: Chosen) {
     }
     match result {
         Ok(Some(path)) => {
-            let field = FIELDS.iter().position(|f| f.key == PICTURE);
-            // Trimmed and unquoted as typed text is: a full path to a picture has neither to lose.
-            match (field, path.to_str()) {
-                (Some(field), Some(path)) => commit(&open, field, path),
-                _ => say_bad(&open, &t!("The path is not valid UTF-8")),
+            let locked = open.shown.borrow().locked();
+            match locked {
+                Some(why) => say_bad(&open, &t("", why)),
+                None => {
+                    say(&open, "");
+                    keep_picture(Wish::Keep(path));
+                }
             }
         }
         Ok(None) => {}
@@ -897,7 +918,28 @@ fn chosen(number: u64, result: Chosen) {
     }
 }
 
+/// Changes the background picture with Gezik's copy of it; a failure shows in the status line,
+/// here or (Settings closed meanwhile) in the main window's.
+fn keep_picture(wish: Wish) {
+    let Some(store) = crate::windows::config() else { return };
+    crate::background::change(store, wish, |result| {
+        let Err(why) = result else { return };
+        let _ = slint::invoke_from_event_loop(move || match current() {
+            Some(open) => {
+                open.typed.take();
+                say_bad(&open, &why);
+            }
+            None => note(why),
+        });
+    });
+}
+
 fn write(change: SettingsChange) {
+    if let SettingsChange::Value { key, .. } | SettingsChange::Local { key, .. } = &change
+        && key == PICTURE
+    {
+        return keep_picture(Wish::Write(change));
+    }
     let Some(config) = crate::windows::config() else { return };
     config.write_settings(change, |result| {
         if let Err(warning) = result {
@@ -1948,9 +1990,13 @@ pub(crate) mod tests {
         crate::windows::tests::platform();
         let (window, _process) = crate::windows::tests::whole_window(&store, root.join("files"));
         let written = || {
-            store.flush_settings();
-            let text = std::fs::read_to_string(store.shared_dir().join("settings.toml")).unwrap();
-            Settings::parse("settings.toml", &text, &mut Vec::new()).background_picture
+            crate::background::flush();
+            store.written_backgrounds().unwrap().concat()
+        };
+        // The files Gezik keeps.
+        let kept = || -> Vec<String> {
+            let folder = store.local_dir().join("backgrounds");
+            std::fs::read_dir(folder).unwrap().map(|e| e.unwrap().file_name().into_string().unwrap()).collect()
         };
         let is_open = Rc::new(Cell::new(false));
         let asked = Cell::new(0);
@@ -1977,11 +2023,16 @@ pub(crate) mod tests {
         assert_eq!((written().as_str(), is_open.get()), ("", false));
 
         // Chosen, with the row out of sight (another page): spaces, quotes, other letters.
-        let folder = if cfg!(windows) { "C:\\My Pictures\\" } else { "/home/x/My Pictures/" };
-        let name = if cfg!(windows) { "Çiçek 'ığ' 海.jpg" } else { "Çiçek \"ığ\" 'b' 海.jpg" };
-        let path = format!("{folder}{name}");
-        chosen(press(), Ok(Some(PathBuf::from(&path))));
-        assert_eq!((written(), is_open.get()), (path.clone(), false));
+        let folder = root.join("My Pictures");
+        std::fs::create_dir_all(&folder).unwrap();
+        let picture = |name: &str| {
+            let path = folder.join(name);
+            image::RgbImage::new(2, 2).save_with_format(&path, image::ImageFormat::Png).unwrap();
+            path
+        };
+        let path = "Çiçek 'ığ' 海.jpg".to_owned();
+        chosen(press(), Ok(Some(picture(&path))));
+        assert_eq!((written(), is_open.get(), kept()), (path.clone(), false, vec![path.clone()]));
 
         // No dialog: said, nothing written, the next press asks again.
         browse(&current().unwrap(), |_, _| Err("no portal".to_owned()));
@@ -1994,14 +2045,32 @@ pub(crate) mod tests {
         let late = press();
         close();
         assert!(!is_open.get(), "the dialog closes with Settings");
-        chosen(late, Ok(Some(PathBuf::from(format!("{folder}late.png")))));
+        chosen(late, Ok(Some(picture("late.png"))));
         open_at(Page::Appearance);
         let next = press();
-        chosen(late, Ok(Some(PathBuf::from(format!("{folder}late.png")))));
+        chosen(late, Ok(Some(picture("late.png"))));
         assert!(is_open.get());
         assert_eq!(written(), path);
-        chosen(next, Ok(Some(PathBuf::from(format!("{folder}next.png")))));
-        assert_eq!(written(), format!("{folder}next.png"));
+        chosen(next, Ok(Some(picture("next.png"))));
+        assert_eq!((written(), kept()), ("next.png".to_owned(), vec!["next.png".to_owned()]));
+
+        // Typed, in quotes as Copy as Path gives it; Enter and leaving the field copy it once.
+        let field = FIELDS.iter().position(|f| f.key == PICTURE).unwrap();
+        let typed = format!("\"{}\"", picture("typed.png").display());
+        commit(&current().unwrap(), field, &typed);
+        written();
+        commit(&current().unwrap(), field, &typed);
+        assert_eq!((written(), kept()), ("typed.png".to_owned(), vec!["typed.png".to_owned()]));
+        refresh(&store.read_files());
+        assert_eq!(current().unwrap().shown.borrow().value(field), Some("typed.png"));
+        // A bare name that is not in the folder, and a file that is no picture: as it was.
+        for wrong in ["gone.png".to_owned(), store.shared_dir().join("settings.toml").display().to_string()] {
+            commit(&current().unwrap(), field, &wrong);
+            assert_eq!((written(), kept()), ("typed.png".to_owned(), vec!["typed.png".to_owned()]), "{wrong}");
+        }
+        // Clear and Reset to Default take the copy too.
+        commit(&current().unwrap(), field, "");
+        assert_eq!((written(), kept()), (String::new(), vec![]));
         close();
         drop(window);
         let _ = std::fs::remove_dir_all(&root);
