@@ -267,7 +267,7 @@ pub fn parse_hotkey(text: &str, platform: Platform) -> Result<Option<Chord>, Str
         if !(chord.meta || chord.ctrl) || !(chord.alt || chord.shift) {
             return Err(t!("\"{}\" needs ⌘ (cmd) or ⌃ (ctrl) with ⌥ (alt) or ⇧ (shift) on macOS", said));
         }
-        let screenshot = chord.meta && chord.shift && !chord.alt && matches!(chord.key, Key::Char('3' | '4' | '5'));
+        let screenshot = chord.meta && chord.shift && !chord.alt && matches!(chord.key, Key::Char('3'..='5'));
         let dock = chord.meta && chord.alt && !chord.ctrl && !chord.shift && chord.key == Key::Char('d');
         if screenshot || dock {
             return Err(t!("\"{}\" belongs to the system (⌘⇧3, 4 and 5 take screenshots; ⌘⌥D hides the Dock)", said));
