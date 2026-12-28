@@ -53,6 +53,8 @@ pub enum Kind {
     /// One of these; "true"/"false" are written as booleans, digits as a number.
     Choice(&'static [&'static str]),
     Int,
+    /// A percentage from this to that: a slider.
+    Percent(u32, u32),
     Text,
     Path,
     /// A theme's id: the built-ins and the themes folder's (`theme` also "auto").
@@ -128,7 +130,7 @@ const THREADS: &[&str] = &[
     "16",
 ];
 
-use Kind::{Bool, Choice, Int, Integration, Language, List, Path, Text, Theme};
+use Kind::{Bool, Choice, Int, Integration, Language, List, Path, Percent, Text, Theme};
 use Page::{Advanced, Appearance, FilesAndTools, General, Keyboard, Layouts, System, Tags};
 
 /// Every setting the window shows, in its order.
@@ -175,6 +177,20 @@ pub const FIELDS: &[Field] = &[
         Choice(&[tx!("choice:layout.density" => "compact"), tx!("choice:layout.density" => "comfortable")]),
     ),
     f(Some("layout"), "reduce-motion", Appearance, Bool),
+    f(Some("layout"), "background-picture", Appearance, Path),
+    f(
+        Some("layout"),
+        "background-fit",
+        Appearance,
+        Choice(&[
+            tx!("choice:layout.background-fit" => "cover"),
+            tx!("choice:layout.background-fit" => "contain"),
+            tx!("choice:layout.background-fit" => "stretch"),
+        ]),
+    ),
+    // The range is settings.rs' `BACKGROUND_OPACITY_RANGE` (this file knows only std; a test
+    // binds the two).
+    f(Some("layout"), "background-opacity", Appearance, Percent(5, 35)),
     f(
         Some("view"),
         "icons",

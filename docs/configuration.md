@@ -27,6 +27,8 @@ next to Gezik keeps everything next to it instead (see [Portable mode](#portable
   [System integration](features.md#system-integration)). Written only by Gezik. In portable
   mode one per computer: `system-changes-<computer id>.toml`, named by a short hash of the
   computer's id, with the computer's name inside.
+- `backgrounds/` — Gezik's own copy of the background picture chosen in Settings. Local to this
+  machine, in portable mode too. The copy goes when you choose another picture or clear it.
 - `tools/` — programs Gezik downloaded on your command (7-Zip, ffmpeg, pdfium). In portable mode
   one folder per system, `tools/<os>-<arch>/` (say `windows-x86_64`), so one drive serves three.
 - `update/` — a downloaded update until it is installed (see [Updates](#updates)).
@@ -79,11 +81,31 @@ The top of `settings.toml` holds:
   globe person` (an unknown value warns and is ignored). Gezik updates this list when you pin,
   unpin, rename, group, colour or reorder; the rest of the file, including your comments, is kept.
 
+- `[layout] background-picture` — a picture behind the window's content (empty, the default:
+  none), a png, jpg, webp, gif or bmp file. Choose it in Settings: Gezik copies it into
+  `backgrounds/` in its config folder and writes the copy's bare file name here (`"sea.jpg"`), so
+  the picture stays when the original is moved or deleted. If the name is taken the copy gets a
+  number; a picture that cannot be read leaves the old one. Choosing another picture, **Clear**
+  and Reset to Default remove the old copy (the file the setting named in `backgrounds/`),
+  never your original. A full path you write here yourself, or one with a token
+  (`"{pictures}/sea.jpg"`), is used where it is, without a copy. `background-fit` is how it sits, always centred: `cover` (the
+  default) fills the window and cuts off what sticks out; `contain` shows the whole picture, with
+  the theme's plain background beside it; `stretch` fills the window without keeping the
+  picture's proportions.
+  `background-opacity` is how much of it shows through the theme's background, in percent: 5 to
+  35 (default 20). It goes no higher because text has to stay readable on any picture. A file
+  that cannot be read (missing, damaged, wider or taller than 8192 pixels) leaves the plain background
+  and a notice in the status bar; a picture changed under the same name shows after the next
+  change of these settings, the theme or the window's size.
+
 ```toml
 [layout]
 sidebar = "left"          # left | right | hidden
 density = "comfortable"   # compact | comfortable
 reduce-motion = false     # true: no fades on hover and popups
+background-picture = ""   # a file in backgrounds/, a full path or "{pictures}/sea.jpg"
+background-fit = "cover"  # cover | contain | stretch
+background-opacity = 20   # percent, 5-35
 ```
 
 Changes apply as soon as you save; no restart needed. Problems (a typo, an invalid
@@ -106,6 +128,10 @@ shows its default, marked "default".
   other comments, the keys Gezik does not know and Windows line breaks. Typed values are
   written on Enter or when the field is left. A value Gezik would not read (a number out of
   range, a speed it does not understand) is not written; the line at the bottom says why.
+- The background picture's opacity is a slider: drag it, or Left and Right (one), Page Up and Page
+  Down (five), Home and End. It is written when the button or the key comes up. Its path is
+  typed or pasted, or **Browse…** beside it opens the system's file dialog (on Linux the desktop
+  portal's, else zenity's or kdialog's); **Clear** takes the picture away.
 - Pointing at a theme in the theme list shows it in every window until the pointer leaves.
 - Keyboard: Tab goes through the page list (Up and Down choose a page), the search box and the
   rows; Ctrl+PageDown, Ctrl+PageUp and Ctrl+Tab change the page; Esc closes an open list, else
@@ -141,7 +167,8 @@ moves your settings to another computer, or to the same one after a reinstall.
   Views**, off: its paths are this computer's), with `gezik-export.toml` (format, version, OS,
   date). The path is a field: the default is `Documents/gezik-settings-<date>.zip`; edit it and
   press Enter. An existing file is not overwritten. `state.toml`, the tag store, the system
-  changes, downloaded tools and the backups never go in.
+  changes, downloaded tools, the background picture and the backups never go in: where the
+  picture is missing, Gezik shows the plain background and says so; choose it again there.
 - **Import Settings**: type or paste the zip's path and press Enter. Nothing is written yet: the
   rows show each kind of file (settings.toml with a summary such as "3 settings change: theme:
   dark → nord, …", the themes and templates as new or replaces) with a box to leave it out, and
@@ -167,7 +194,8 @@ Settings ▸ **Sync and Backup** ▸ **Keep Settings in a Folder**: type a folde
 Dropbox, iCloud Drive, Syncthing or on a network drive (say `~/Dropbox/Gezik`) and press Enter.
 `settings.toml`, the themes and the templates are then kept there for every computer that uses
 the folder; each computer keeps its own `state.toml`, `views.toml`, tag store, tools, backups and
-system changes.
+system changes. The background picture's file is not shared, only its name: choose the picture on
+the other computers too, or mark the setting Only on This Computer.
 
 - An empty folder gets this computer's files (nothing there is written over). A folder another
   computer set up first asks: **Use the Settings in This Folder** (this computer's are backed up
@@ -216,7 +244,7 @@ system changes.
 Settings ▸ **Sync and Backup** ▸ **Cloud Sync** keeps `settings.toml`, the themes and the
 templates the same on your computers through a small server, with no account. It is the sync
 folder above with the server in place of Dropbox: the same files are shared, each computer keeps
-its own `state.toml`, `views.toml`, tag store, tools, backups and `settings.local.toml` (its
+its own `state.toml`, `views.toml`, tag store, tools, backups, background picture and `settings.local.toml` (its
 `[system]` and what you mark Only on This Computer). It cannot be on while a sync folder is used.
 
 - **Start Syncing…** makes a secret code (25 characters, `7KQ2M-X9D4R-…`) and copies this

@@ -34,6 +34,15 @@ sidebar = "left"
 density = "comfortable"
 # true: no fades on hover and popups.
 reduce-motion = false
+# A picture behind the window (png, jpg, webp, gif or bmp); empty = none. Gezik copies the one
+# chosen in Settings into its backgrounds folder and writes the copy's name here. A full path
+# written in settings.toml, or one with a token ("{pictures}/sea.jpg"), is used where it is.
+background-picture = ""
+# cover (fills the window, the edges cut off) | contain (the whole picture) | stretch (fills
+# the window, distorted)
+background-fit = "cover"
+# How much of the picture shows through the theme's background, in percent: 5 to 35.
+background-opacity = 20
 
 [view]
 # How folders look. A folder you change keeps its own view; "Apply to all folders"

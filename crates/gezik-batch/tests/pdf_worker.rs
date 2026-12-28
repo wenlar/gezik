@@ -29,8 +29,8 @@ fn root() -> &'static Path {
         let _ = std::fs::remove_dir_all(&root);
         std::fs::create_dir_all(&root).unwrap();
         let name = format!("pdf_worker{}", std::env::consts::EXE_SUFFIX);
-        let deps = std::env::current_exe().unwrap().parent().unwrap().to_path_buf();
-        let built = deps.parent().unwrap().join("examples").join(&name);
+        let exe = std::env::current_exe().unwrap();
+        let built = exe.ancestors().map(|dir| dir.join("examples").join(&name)).find(|p| p.is_file()).unwrap_or_default();
         assert!(
             built.is_file(),
             "{} is missing: run `cargo test -p gezik-batch` (it builds the examples; `--test pdf_worker` alone does not)",

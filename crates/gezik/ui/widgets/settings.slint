@@ -1,12 +1,14 @@
 import { Theme } from "../theme.slint";
 import { TextField } from "text-field.slint";
 import { ScrollView } from "scrollbar.slint";
+import { Track } from "preview-pane.slint";
 
 // One setting (settings_window.rs builds them from the schema and settings.toml).
 export struct SettingItem {
     // 0 on/off, 1 a choice (a theme too), 2 typed (a number, text, a path), 3 a list (edited in
     // settings.toml), 4 System Integration's, 5 a shortcut (Set Key… waits for a key), 6 a key
-    // macOS keeps (or a line with no control), 7 a warning (red, no control).
+    // macOS keeps (or a line with no control), 7 a warning (red, no control), 8 a percentage (a
+    // slider).
     kind: int,
     title: string,
     // `layout.density`: under the title, and Copy Key's text.
@@ -17,10 +19,13 @@ export struct SettingItem {
     is-default: bool,
     // The default as shown ("" for a list).
     default: string,
+    // A choice's; a percentage's lowest and highest.
     options: [string],
     // With a sync folder (spec 14 §8.2): 1 shared, 2 this computer's (settings.local.toml); 0 no
     // sync folder, or not a setting.
     place: int,
+    // A typed path with Browse… (and Clear) beside it.
+    browse: bool,
 }
 
 // A plain button. No `if` inside (TextButton has two): every `if` and every inlined copy of one
@@ -108,7 +113,7 @@ component SettingLine inherits Rectangle {
     callback commit(string);
     // The pointer is over a choice ("" when it left them): a theme previews.
     callback hovered(string);
-    // The list's or System Integration's button.
+    // The list's or System Integration's button, or Browse….
     callback button();
     // The right-click menu's item (2810 Reset to Default, 2811 Copy Key, 2812 Edit in settings.toml,
     // 2813 Only on This Computer or Use the Shared Value):
@@ -125,7 +130,10 @@ component SettingLine inherits Rectangle {
     callback key(string, bool, bool, bool, bool) -> int;
 
     changed value => {
-        if root.item.kind == 2 && field.has-focus {
+        bar.at = root.value.to-float();
+        // A picture's path becomes its copy's name once it is copied: typed again on leaving the
+        // field, the path would be copied again.
+        if root.item.kind == 2 && field.has-focus && !root.item.browse {
             if field.text != root.value {
                 root.say(@tr("{} changed in settings.toml: {}", root.item.title, root.value));
             }
@@ -166,6 +174,8 @@ component SettingLine inherits Rectangle {
             box-scope.focus();
         } else if root.item.kind == 2 {
             field.focus();
+        } else if root.item.kind == 8 {
+            bar.focus();
         } else {
             button.focus();
         }
@@ -233,7 +243,8 @@ component SettingLine inherits Rectangle {
             }
             Rectangle {
                 // Wider when a translated button (Set Key…, System Integration…) needs it.
-                width: max(240px, root.item.kind != 1 && button.visible ? button.min-width : 0px);
+                // With Browse…, as much more as the title can spare.
+                width: max(root.item.browse ? min(360px, root.width - 160px) : 240px, root.item.kind != 1 && button.visible ? button.min-width : 0px);
                 height: Theme.row-height + 4px;
                 // On/off: a box of its own, filled when on (Check has two `if`s and a check mark).
                 Rectangle {
@@ -270,7 +281,7 @@ component SettingLine inherits Rectangle {
                 }
                 // A list's count, a shortcut's keys.
                 Text {
-                    visible: root.item.kind >= 3;
+                    visible: root.item.kind >= 3 && root.item.kind < 8;
                     x: 0;
                     width: parent.width - (button.visible ? button.width + Theme.spacing : 0px);
                     height: parent.height;
@@ -331,9 +342,91 @@ component SettingLine inherits Rectangle {
                         }
                     }
                 }
+                // A percentage: a bar to drag, or the arrow keys (one), Page Up and Down (five), Home
+                // and End. Written when the button or the key comes up, not on every step.
+                bar := FocusScope {
+                    property <int> low: root.item.kind == 8 ? root.item.options[0].to-float() : 0;
+                    property <int> high: root.item.kind == 8 ? root.item.options[1].to-float() : 1;
+                    property <int> at: root.value.to-float();
+                    function step(to: int) {
+                        self.at = clamp(to, self.low, self.high);
+                    }
+                    function done() {
+                        if self.at != root.value.to-float() {
+                            root.write(self.at);
+                        }
+                    }
+                    visible: root.item.kind == 8;
+                    enabled: root.item.kind == 8 && !root.read-only;
+                    accessible-role: slider;
+                    accessible-label: root.item.title;
+                    accessible-value: self.at;
+                    accessible-value-minimum: self.low;
+                    accessible-value-maximum: self.high;
+                    accessible-value-step: 1;
+                    accessible-enabled: !root.read-only;
+                    accessible-action-increment => { self.step(self.at + 1); self.done(); }
+                    accessible-action-decrement => { self.step(self.at - 1); self.done(); }
+                    accessible-action-set-value(text) => { self.step(text.to-float()); self.done(); }
+                    key-pressed(event) => {
+                        if event.text == Key.LeftArrow || event.text == Key.DownArrow {
+                            self.step(self.at - 1);
+                        } else if event.text == Key.RightArrow || event.text == Key.UpArrow {
+                            self.step(self.at + 1);
+                        } else if event.text == Key.PageDown && !event.modifiers.control {
+                            self.step(self.at - 5);
+                        } else if event.text == Key.PageUp && !event.modifiers.control {
+                            self.step(self.at + 5);
+                        } else if event.text == Key.Home {
+                            self.step(self.low);
+                        } else if event.text == Key.End {
+                            self.step(self.high);
+                        } else {
+                            return reject;
+                        }
+                        return accept;
+                    }
+                    key-released(event) => {
+                        self.done();
+                        return reject;
+                    }
+                    changed has-focus => {
+                        if !self.has-focus {
+                            self.done();
+                        }
+                    }
+                    Rectangle {
+                        opacity: root.read-only ? 0.5 : 1;
+                        border-radius: Theme.radius;
+                        border-width: bar.has-focus ? Theme.focus-width : 0px;
+                        border-color: Theme.focus-ring;
+                        Track {
+                            x: 2 * Theme.spacing;
+                            width: parent.width - 60px;
+                            enabled: !root.read-only;
+                            accessible-role: none;
+                            value: (bar.at - bar.low) / (bar.high - bar.low);
+                            moved-to(to, done) => {
+                                bar.focus();
+                                bar.step(round(bar.low + to * (bar.high - bar.low)));
+                                if done {
+                                    bar.done();
+                                }
+                            }
+                        }
+                        Text {
+                            x: parent.width - self.width - Theme.spacing;
+                            height: parent.height;
+                            text: @tr("{}%", bar.at);
+                            color: Theme.foreground;
+                            vertical-alignment: center;
+                        }
+                    }
+                }
                 field := TextField {
                     visible: root.item.kind == 2;
-                    width: parent.width;
+                    x: 0;
+                    width: parent.width - (browse.visible ? browse.width + Theme.spacing : 0px) - (clear.visible ? clear.width + Theme.spacing : 0px);
                     enabled: !root.read-only;
                     text: root.value;
                     // Named by its title; its value is its text (spoken, the value as last written).
@@ -343,6 +436,33 @@ component SettingLine inherits Rectangle {
                         if !self.has-focus && self.visible && self.text != root.value {
                             root.write(self.text);
                         }
+                    }
+                }
+                browse := PlainButton {
+                    visible: root.item.browse;
+                    x: field.width + Theme.spacing;
+                    width: self.min-width;
+                    text: @tr("Browse…");
+                    enabled: !root.read-only;
+                    accessible-label: root.item.title + ", " + self.text;
+                    clicked => {
+                        // What is typed is written first (a click alone leaves the keyboard there).
+                        self.focus();
+                        root.button();
+                    }
+                }
+                clear := PlainButton {
+                    visible: root.item.browse && root.value != "";
+                    x: parent.width - self.width;
+                    width: self.min-width;
+                    text: @tr("Clear");
+                    enabled: !root.read-only;
+                    accessible-label: root.item.title + ", " + self.text;
+                    clicked => {
+                        field.text = "";
+                        // The button goes with the path.
+                        field.focus();
+                        root.write("");
                     }
                 }
             }

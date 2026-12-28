@@ -98,7 +98,7 @@ export component Sidebar inherits Rectangle {
     property <length> total: list.content-height;
     changed total => { root.scroll = max(root.scroll, min(0px, list.visible-height - root.total)); }
 
-    background: Theme.chrome;
+    background: Theme.chrome-fill;
     clip: true;
 
     // Takes the tip away (a press, the wheel); resting on the row again shows it.

@@ -4,6 +4,8 @@
 mod actions;
 mod admin;
 mod archives;
+mod backdrop;
+mod background;
 mod batch_rename;
 mod checksums;
 mod cli;
@@ -226,8 +228,9 @@ fn mono_font() -> &'static str {
 
 /// What a window shows of the settings: the theme, the notice, the sidebar and the menus.
 fn apply_to_window(window: &AppWindow, loaded: &Loaded) {
-    if let Some(theme) = &loaded.theme {
-        theme_bridge::apply(window, theme);
+    match &loaded.theme {
+        Some(theme) => theme_bridge::apply(window, theme),
+        None => backdrop::refresh(window),
     }
     theme_bridge::set_reduce_motion(window, loaded.settings.reduce_motion);
     window.set_notice(notice_text(&loaded.warnings).into());
@@ -918,6 +921,21 @@ fn notice_text(warnings: &[Warning]) -> String {
     }
 }
 
+/// Shows (and prints) a problem found after the settings were applied, until they are applied
+/// again.
+fn add_warning(warning: Warning) {
+    let Some(loaded) = windows::loaded() else { return };
+    if loaded.warnings.contains(&warning) {
+        return;
+    }
+    eprintln!("gezik: {warning}");
+    let mut loaded = Loaded::clone(&loaded);
+    loaded.warnings.push(warning);
+    let notice = notice_text(&loaded.warnings);
+    windows::set_loaded(loaded);
+    windows::for_each(|window| window.set_notice(notice.as_str().into()));
+}
+
 /// The native window only exists once the event loop runs (not yet on the first tick),
 /// so retry shortly until it does, then move window `id` on screen if needed.
 fn keep_on_screen(id: windows::WindowId, window: slint::Weak<AppWindow>, attempt: u32) {
@@ -1320,6 +1338,7 @@ fn main() -> Result<(), slint::PlatformError> {
                     // Quitting: what the other parts changed lately is written too (a saved
                     // filter, a pin or a default just sent to settings.toml as well).
                     store.flush_state();
+                    background::flush();
                     store.flush_settings();
                     // What waits for the cloud goes now (3 s at most; spec 17 §5.2).
                     cloud_sync::at_close();

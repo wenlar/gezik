@@ -41,6 +41,16 @@ pub fn flatten(c: Color, background: Color) -> Color {
     if c.a == 255 { c } else { mix(background, Color { a: 255, ..c }, f64::from(c.a) / 255.0) }
 }
 
+/// The muted text's color over the background picture showing `percent` through the theme's
+/// background: moved towards the main text's until it has a contrast of 4.5:1 even on a white
+/// (dark theme) or black (light theme) part of the picture, if the main text has.
+pub fn muted_on_picture(c: &ThemeColors, percent: u32) -> Color {
+    let worst = if luminance(c.foreground) > luminance(c.background) { WHITE } else { BLACK };
+    let worst = mix(c.background, worst, f64::from(percent) / 100.0);
+    let steps = (0..=10).map(|step| mix(c.foreground_muted, c.foreground, f64::from(step) / 10.0));
+    steps.into_iter().find(|muted| contrast(*muted, worst) >= 4.5).unwrap_or(c.foreground)
+}
+
 /// Whether rules use their dark variant for a theme with this background.
 pub fn is_dark(background: Color) -> bool {
     luminance(background) < 0.2
@@ -178,6 +188,26 @@ mod tests {
 
     fn hex(text: &str) -> Color {
         Color::parse(text).unwrap()
+    }
+
+    /// Every built-in theme, every opacity, a white and a black pixel of the picture.
+    #[test]
+    fn text_on_the_background_picture_is_readable() {
+        use crate::settings::BACKGROUND_OPACITY_RANGE;
+        for id in crate::theme::BUILTIN_THEMES {
+            let theme = crate::theme::resolve_theme(id, &Default::default(), &mut Vec::new()).unwrap();
+            let c = &theme.colors;
+            for percent in BACKGROUND_OPACITY_RANGE {
+                for pixel in [WHITE, BLACK] {
+                    let ground = mix(c.background, pixel, f64::from(percent) / 100.0);
+                    let texts = [("main", c.foreground), ("muted", muted_on_picture(c, percent))];
+                    for (name, ratio) in texts.map(|(name, text)| (name, contrast(text, ground))) {
+                        assert!(ratio >= 4.5, "{id}, {percent} %, {pixel:?}: {name} text {ratio:.2}");
+                    }
+                }
+            }
+            assert_eq!(muted_on_picture(c, 0), c.foreground_muted, "{id}: enough contrast already");
+        }
     }
 
     #[test]

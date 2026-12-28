@@ -10,8 +10,8 @@ use gezik_core::nav::{Location, Session, SessionTab};
 use gezik_core::ops::threads::{COPY_THREADS_RANGE, CopyThreads};
 use gezik_core::search::{DateRange, HiddenRule, KindFilter, Scope, SearchSpec, parse_size, size_text};
 use gezik_core::view::{
-    ColumnKey, ColumnState, DateFormat, GridSize, IconMode, SizeFormat, SortDir, SortKey, ViewMode, ViewOptions,
-    ViewSettings, normalize_columns,
+    ColumnKey, ColumnState, DateFormat, GridSize, IconMode, PictureFit, SizeFormat, SortDir, SortKey, ViewMode,
+    ViewOptions, ViewSettings, normalize_columns,
 };
 use gezik_i18n::{t, tx};
 use std::path::{Path, PathBuf};
@@ -432,6 +432,13 @@ pub struct Settings {
     pub density: Density,
     /// No fades on hover and popups (`[layout] reduce-motion`).
     pub reduce_motion: bool,
+    /// The picture behind the main window (`[layout] background-picture`), as written: a full
+    /// path, a `{home}`-style token's, or the bare name of Gezik's own copy
+    /// (`paths::background_path`); empty is none.
+    pub background_picture: String,
+    pub background_fit: PictureFit,
+    /// How much of that picture shows through the theme's background, in percent.
+    pub background_opacity: u32,
     /// `"drives"`, or a path (with `{home}`-style tokens) to open new tabs in.
     pub start_folder: String,
     /// Pinned folders as written (tokenized, `/` separators), in the file's order (the sidebar shows
@@ -496,6 +503,15 @@ pub struct Settings {
 /// Allowed `max-fps` values besides 0 (no limit).
 pub const MAX_FPS_RANGE: std::ops::RangeInclusive<u32> = 10..=1000;
 
+/// `background-picture`'s text as it is read: Windows' Copy as Path puts a path in quotes.
+pub fn background_text(text: &str) -> &str {
+    text.trim().trim_matches('"')
+}
+
+/// Allowed `background-opacity` values. At the top one the built-in themes' text still has a
+/// contrast of 4.5:1 on the picture's worst pixel (`theme_rules::muted_on_picture`'s test).
+pub const BACKGROUND_OPACITY_RANGE: std::ops::RangeInclusive<u32> = 5..=35;
+
 impl Default for Settings {
     fn default() -> Self {
         Self {
@@ -506,6 +522,9 @@ impl Default for Settings {
             sidebar: SidebarPosition::Left,
             density: Density::Comfortable,
             reduce_motion: false,
+            background_picture: String::new(),
+            background_fit: PictureFit::Cover,
+            background_opacity: 20,
             start_folder: "{home}".to_owned(),
             pinned: Vec::new(),
             shortcuts: Shortcuts::default(),
@@ -600,6 +619,7 @@ impl Settings {
         if let Some(layout) = table.get("layout").and_then(|v| v.as_table()) {
             let sidebar = text_value(layout, "sidebar", "layout.sidebar");
             let density = text_value(layout, "density", "layout.density");
+            let fit = text_value(layout, "background-fit", "layout.background-fit");
             match sidebar.as_deref() {
                 None => {}
                 Some("left") => settings.sidebar = SidebarPosition::Left,
@@ -619,12 +639,67 @@ impl Settings {
                     t!("{0}: expected \"compact\" or \"comfortable\", got \"{1}\"", "layout.density", other),
                 )),
             }
+            match fit.as_deref() {
+                None => {}
+                Some("cover") => settings.background_fit = PictureFit::Cover,
+                Some("contain") => settings.background_fit = PictureFit::Contain,
+                Some("stretch") => settings.background_fit = PictureFit::Stretch,
+                Some(other) => warnings.push(Warning::new(
+                    file,
+                    t!(
+                        "{0}: expected \"cover\", \"contain\" or \"stretch\", got \"{1}\"",
+                        "layout.background-fit",
+                        other
+                    ),
+                )),
+            }
             if let Some(value) = layout.get("reduce-motion") {
                 match value.as_bool() {
                     Some(on) => settings.reduce_motion = on,
                     None => warnings.push(Warning::new(
                         file,
                         t!("{0}: expected true or false, got {1}", "layout.reduce-motion", value),
+                    )),
+                }
+            }
+            if let Some(value) = layout.get("background-picture") {
+                const PATH: &str = "layout.background-picture";
+                match value.as_str().map(background_text) {
+                    // Empty: none.
+                    Some("") => {}
+                    Some(path) if crate::paths::has_parent_segment(path) => {
+                        warnings.push(Warning::new(file, t!("{0}: \"{1}\" must not contain \"..\"", PATH, path)));
+                    }
+                    Some(path)
+                        if !path.starts_with('{')
+                            && !Path::new(path).is_absolute()
+                            && !crate::paths::is_background_name(path) =>
+                    {
+                        warnings.push(Warning::new(
+                            file,
+                            t!(
+                                "{0}: \"{1}\" must be a full path or the name of a file in the backgrounds folder (it is ignored)",
+                                PATH,
+                                path
+                            ),
+                        ));
+                    }
+                    Some(path) => settings.background_picture = path.to_owned(),
+                    None => warnings.push(Warning::new(file, t!("{0}: expected text, got {1}", PATH, value))),
+                }
+            }
+            if let Some(value) = layout.get("background-opacity") {
+                match value.as_integer().and_then(|n| u32::try_from(n).ok()) {
+                    Some(n) if BACKGROUND_OPACITY_RANGE.contains(&n) => settings.background_opacity = n,
+                    _ => warnings.push(Warning::new(
+                        file,
+                        t!(
+                            "{0}: expected a number from {1} to {2}, got {3}",
+                            "layout.background-opacity",
+                            BACKGROUND_OPACITY_RANGE.start(),
+                            BACKGROUND_OPACITY_RANGE.end(),
+                            value
+                        ),
                     )),
                 }
             }
@@ -2878,6 +2953,56 @@ mod tests {
         let (settings, warnings) = parse("");
         assert_eq!(settings, Settings::default());
         assert!(warnings.is_empty());
+    }
+
+    #[test]
+    fn the_background_picture_is_read_and_checked() {
+        let none = Settings::default();
+        assert_eq!((none.background_picture.as_str(), none.background_opacity), ("", 20), "off by default");
+        let full = if cfg!(windows) { "D:/Pictures/sea.jpg" } else { "/home/x/sea.jpg" };
+        for (written, read) in
+            [(full, full), ("{pictures}/sea.jpg", "{pictures}/sea.jpg"), ("sea.jpg", "sea.jpg"), ("", ""), ("  ", "")]
+        {
+            let (settings, warnings) = parse(&format!("[layout]\nbackground-picture = '{written}'\n"));
+            assert_eq!((settings.background_picture.as_str(), warnings.len()), (read, 0), "{written}");
+        }
+        let (settings, warnings) = parse(&format!("[layout]\nbackground-picture = '\"{full}\"'\n"));
+        assert_eq!((settings.background_picture.as_str(), warnings.len()), (full, 0), "a quoted path");
+        for wrong in ["'my/sea.jpg'", "'..'", "'C:sea.jpg'", "'{home}/../sea.jpg'", "7", "true"] {
+            let (settings, warnings) = parse(&format!("[layout]\nbackground-picture = {wrong}\n"));
+            assert_eq!(settings.background_picture, "", "{wrong}");
+            assert_eq!(warnings.len(), 1, "{wrong}");
+            assert!(warnings[0].message.starts_with("layout.background-picture:"), "{}", warnings[0].message);
+        }
+    }
+
+    #[test]
+    fn the_background_fit_is_one_of_three() {
+        assert_eq!(Settings::default().background_fit, PictureFit::Cover);
+        for (written, fit) in
+            [("cover", PictureFit::Cover), ("contain", PictureFit::Contain), ("stretch", PictureFit::Stretch)]
+        {
+            let (settings, warnings) = parse(&format!("[layout]\nbackground-fit = \"{written}\"\n"));
+            assert_eq!((settings.background_fit, warnings.len()), (fit, 0));
+        }
+        for wrong in ["\"tile\"", "\"Contain\"", "\"\"", "1", "true"] {
+            let (settings, warnings) = parse(&format!("[layout]\nbackground-fit = {wrong}\n"));
+            assert_eq!((settings.background_fit, warnings.len()), (PictureFit::Cover, 1), "{wrong}");
+            assert!(warnings[0].message.starts_with("layout.background-fit:"), "{}", warnings[0].message);
+        }
+    }
+
+    #[test]
+    fn a_background_opacity_out_of_range_keeps_the_default() {
+        for right in [5, 20, 35] {
+            let (settings, warnings) = parse(&format!("[layout]\nbackground-opacity = {right}\n"));
+            assert_eq!((settings.background_opacity, warnings.len()), (right, 0));
+        }
+        for wrong in ["4", "36", "0", "-20", "100", "4294967316", "20.5", "\"20\""] {
+            let (settings, warnings) = parse(&format!("[layout]\nbackground-opacity = {wrong}\n"));
+            assert_eq!((settings.background_opacity, warnings.len()), (20, 1), "{wrong}");
+            assert!(warnings[0].message.starts_with("layout.background-opacity:"), "{}", warnings[0].message);
+        }
     }
 
     #[test]

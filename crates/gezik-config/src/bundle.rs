@@ -62,7 +62,7 @@ pub fn group_of(name: &str) -> Option<Group> {
 }
 
 /// A file or folder name that is the same on every system and leads nowhere else.
-fn safe_segment(name: &str) -> bool {
+pub(crate) fn safe_segment(name: &str) -> bool {
     let stem = name.split('.').next().unwrap_or_default().to_ascii_uppercase();
     let numbered =
         stem.len() == 4 && (stem.starts_with("COM") || stem.starts_with("LPT")) && stem.as_bytes()[3].is_ascii_digit();
@@ -236,6 +236,7 @@ mod tests {
             ("system-changes.toml", None),
             ("tags-store.tsv", None),
             ("backups/gezik-settings-1.zip", None),
+            ("backgrounds/sea.jpg", None),
             ("themes/nord.txt", None),
             ("themes/sub/nord.toml", None),
             ("themes/.nord.toml", None),

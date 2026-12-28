@@ -1,9 +1,13 @@
 //! org.freedesktop.portal.GlobalShortcuts (spec 9 §9.2, Wayland): a session, one shortcut
 //! bound with the user's chord as `preferred_trigger` (the desktop may ask the user and may
 //! bind another key: deviation 15), then its Activated signals. No portal: `Unsupported`.
+//! And org.freedesktop.portal.FileChooser: one picture (`choose_picture`).
 
 #![cfg_attr(not(all(unix, not(target_os = "macos"))), allow(dead_code))]
 
+use std::path::{Path, PathBuf};
+
+use crate::choose_picture::{TYPES, patterns};
 use crate::linux::dbus::{Message, MsgKind, Value, answer};
 
 pub const DESKTOP: &str = "org.freedesktop.portal.Desktop";
@@ -63,6 +67,58 @@ pub fn bind(session: &str, trigger: &str, token: &str) -> Message {
             Value::Array("{sv}".into(), vec![entry("handle_token", Value::Str(token.into()))]),
         ],
     )
+}
+
+/// Asks for one picture: `parent` is the window (`x11:<id>`, or empty), `folder` where it starts.
+pub fn open_file(parent: &str, folder: Option<&Path>, token: &str) -> Message {
+    let types = TYPES.iter().map(|(mime, _)| Value::Struct(vec![Value::U32(1), Value::Str((*mime).into())])).collect();
+    let filter =
+        Value::Struct(vec![Value::Str(gezik_i18n::t!("Pictures").into_owned()), Value::Array("(us)".into(), types)]);
+    let mut options = vec![
+        entry("handle_token", Value::Str(token.into())),
+        entry("filters", Value::Array("(sa(us))".into(), vec![filter])),
+    ];
+    if let Some(folder) = folder {
+        // Bytes with a NUL at the end.
+        let bytes = crate::linux::uri::path_bytes(folder).into_iter().chain([0]).map(Value::Byte).collect();
+        options.push(entry("current_folder", Value::Array("y".into(), bytes)));
+    }
+    let title = gezik_i18n::t!("Background picture").into_owned();
+    Message {
+        interface: Some("org.freedesktop.portal.FileChooser".into()),
+        ..portal_call(
+            "OpenFile",
+            vec![Value::Str(parent.into()), Value::Str(title), Value::Array("{sv}".into(), options)],
+        )
+    }
+}
+
+/// The file in OpenFile's results.
+pub fn chosen_file(results: &[Value]) -> Option<PathBuf> {
+    match result(results, "uris")? {
+        Value::Array(_, uris) => match uris.first()? {
+            Value::Str(uri) => crate::linux::uri::path_from_uri(uri),
+            _ => None,
+        },
+        _ => None,
+    }
+}
+
+/// zenity's or kdialog's arguments for the same question, where there is no portal.
+pub fn program_args(program: &str, folder: Option<&Path>) -> Vec<std::ffi::OsString> {
+    let title = gezik_i18n::t!("Background picture");
+    let folder = folder.unwrap_or(Path::new("/"));
+    if program == "kdialog" {
+        let types = TYPES.map(|(mime, _)| mime).join(" ");
+        return vec!["--title".into(), (*title).into(), "--getopenfilename".into(), folder.into(), types.into()];
+    }
+    // With a slash at the end it is the folder to start in, not a file to select.
+    let mut start = std::ffi::OsString::from("--filename=");
+    start.push(folder.join(""));
+    // Its patterns mind upper and lower case.
+    let ends = patterns(" ");
+    let filter = format!("--file-filter={} | {ends} {}", gezik_i18n::t!("Pictures"), ends.to_uppercase());
+    vec!["--file-selection".into(), format!("--title={title}").into(), start, filter.into()]
 }
 
 /// The request object a call's reply names (its Response comes later as a signal).
@@ -135,7 +191,7 @@ pub fn refuse(m: &Message) -> Option<Message> {
 }
 
 #[cfg(all(unix, not(target_os = "macos")))]
-pub use serving::{Shortcut, bind_shortcut};
+pub use serving::{Shortcut, bind_shortcut, choose_picture, hang_up};
 
 #[cfg(all(unix, not(target_os = "macos")))]
 mod serving {
@@ -184,11 +240,8 @@ mod serving {
         if unsupported(&text) { HotkeyError::Unsupported } else { HotkeyError::Failed(text) }
     }
 
-    fn set_up(
-        trigger: &str,
-        slot: &Mutex<Option<UnixStream>>,
-        stop: &AtomicBool,
-    ) -> Result<(Bus, String, String), HotkeyError> {
+    /// A connection that hears the portal's responses; `slot` keeps it for [`hang_up`].
+    fn connect(slot: &Mutex<Option<UnixStream>>, stop: &AtomicBool) -> Result<Bus, HotkeyError> {
         let mut bus = Bus::session().map_err(failed)?;
         if let (Ok(clone), Ok(mut held)) = (bus.stream.try_clone(), slot.lock()) {
             *held = Some(clone);
@@ -197,6 +250,45 @@ mod serving {
             return Err(HotkeyError::Failed("turned off meanwhile".into()));
         }
         bus.add_match(RESPONSE_MATCH).map_err(failed)?;
+        Ok(bus)
+    }
+
+    /// The desktop's file chooser: the picture, `None` when the user cancelled. Waits for the
+    /// user; [`hang_up`] ends the wait and the dialog.
+    pub fn choose_picture(
+        parent: &str,
+        folder: Option<&Path>,
+        slot: &Mutex<Option<UnixStream>>,
+        stop: &AtomicBool,
+    ) -> Result<Option<PathBuf>, HotkeyError> {
+        let mut bus = connect(slot, stop)?;
+        bus.stream.set_read_timeout(None).map_err(failed)?;
+        let token = format!("gezik{}f", std::process::id());
+        match request(&mut bus, open_file(parent, folder, &token))? {
+            (0, results, _) => match chosen_file(&results) {
+                Some(path) => Ok(Some(path)),
+                None => Err(HotkeyError::Failed("the portal named no file".into())),
+            },
+            (1, ..) => Ok(None),
+            _ => Err(HotkeyError::Failed("the portal's file chooser failed".into())),
+        }
+    }
+
+    /// Closes the connection in `slot`: the portal ends what belongs to it.
+    pub fn hang_up(slot: &Mutex<Option<UnixStream>>) {
+        if let Ok(mut held) = slot.lock()
+            && let Some(stream) = held.take()
+        {
+            let _ = stream.shutdown(std::net::Shutdown::Both);
+        }
+    }
+
+    fn set_up(
+        trigger: &str,
+        slot: &Mutex<Option<UnixStream>>,
+        stop: &AtomicBool,
+    ) -> Result<(Bus, String, String), HotkeyError> {
+        let mut bus = connect(slot, stop)?;
         bus.add_match(ACTIVATED_MATCH).map_err(failed)?;
         let token = format!("gezik{}", std::process::id());
         // The desktop may ask the user now: no time limit (dropping the Shortcut ends the wait).
@@ -261,11 +353,7 @@ mod serving {
         // write from here would interleave with the thread's writes and serials on the socket.
         fn drop(&mut self) {
             self.stop.store(true, SeqCst);
-            if let Ok(mut held) = self.stream.lock()
-                && let Some(stream) = held.take()
-            {
-                let _ = stream.shutdown(std::net::Shutdown::Both);
-            }
+            hang_up(&self.stream);
         }
     }
 }
@@ -306,6 +394,47 @@ mod tests {
         let Value::Struct(parts) = &shortcuts[0] else { panic!() };
         assert_eq!(parts[0], Value::Str(SHORTCUT_ID.into()));
         assert!(format!("{:?}", parts[1]).contains("SHIFT+LOGO+e"), "the user's chord as preferred_trigger");
+    }
+
+    #[test]
+    fn a_picture_is_asked_for_and_read() {
+        let folder = Path::new("/home/x/My Çiçek");
+        let ask = open_file("x11:1a", Some(folder), "gezik42f");
+        assert_eq!((ask.signature().as_str(), ask.member.as_deref()), ("ssa{sv}", Some("OpenFile")));
+        assert_eq!(ask.interface.as_deref(), Some("org.freedesktop.portal.FileChooser"));
+        let sent = crate::linux::dbus::decode(&encode(&Message { serial: 3, ..ask }).unwrap()).unwrap();
+        assert_eq!(sent.body[0], Value::Str("x11:1a".into()));
+        let Value::Array(_, options) = &sent.body[2] else { panic!() };
+        let Some(Value::Array(_, bytes)) = result(options, "current_folder") else { panic!() };
+        assert_eq!(bytes.len(), "/home/x/My Çiçek".len() + 1);
+        assert_eq!(bytes.last(), Some(&Value::Byte(0)));
+        assert_eq!(result(options, "filters").unwrap().signature(), "a(sa(us))");
+        let no_folder = open_file("", None, "t");
+        let Value::Array(_, options) = &no_folder.body[2] else { panic!() };
+        assert!(result(options, "current_folder").is_none());
+
+        let uris = |uris: &[&str]| {
+            let uris = uris.iter().map(|uri| Value::Str((*uri).into())).collect();
+            chosen_file(&[entry("uris", Value::Array("s".into(), uris))])
+        };
+        let path = PathBuf::from("/home/x/a \"b\" 'c' ığ.jpg");
+        assert_eq!(uris(&["file:///home/x/a%20%22b%22%20'c'%20%C4%B1%C4%9F.jpg"]), Some(path));
+        assert_eq!((uris(&["https://x/y.png"]), uris(&[]), chosen_file(&[])), (None, None, None));
+    }
+
+    #[test]
+    fn zenity_and_kdialog_get_the_folder_and_the_types() {
+        let folder = Path::new("/home/x/My Çiçek");
+        let args = |program| {
+            let args = program_args(program, Some(folder)).into_iter();
+            args.map(|arg| arg.into_string().unwrap().replace('\\', "/")).collect::<Vec<_>>()
+        };
+        let zenity = args("zenity");
+        assert_eq!(zenity[2], "--filename=/home/x/My Çiçek/");
+        assert!(zenity[3].ends_with("| *.png *.jpg *.jpeg *.webp *.gif *.bmp *.PNG *.JPG *.JPEG *.WEBP *.GIF *.BMP"));
+        let kdialog = args("kdialog");
+        assert_eq!(kdialog[2..4], ["--getopenfilename", "/home/x/My Çiçek"]);
+        assert_eq!(kdialog[4], "image/png image/jpeg image/webp image/gif image/bmp");
     }
 
     #[test]

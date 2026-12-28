@@ -74,6 +74,11 @@ export struct DropGeometry {
 export component AppWindow inherits Window {
     // Set from Rust: "<location> — Gezik".
     in-out property <string> title-text: "Gezik";
+    // The picture behind the content, the background color mixed in (Theme.backdrop: there is one).
+    in property <image> backdrop;
+    // How that copy was made (neither: cover).
+    in property <bool> backdrop-contained;
+    in property <bool> backdrop-stretched;
     title: root.title-text;
     icon: @image-url("../icons/gezik-64.png");
     preferred-width: 900px;
@@ -1131,6 +1136,21 @@ export component AppWindow inherits Window {
         }
     }
 
+    // What shows beside a contained picture's old copy during a resize, as in the copy itself.
+    if Theme.backdrop && root.backdrop-contained: Rectangle {
+        background: Theme.background;
+    }
+    // One pixel for a pixel, except while a resize waits for its new copy.
+    if Theme.backdrop: Image {
+        x: 0;
+        y: 0;
+        width: root.width;
+        height: root.height;
+        source: root.backdrop;
+        image-fit: root.backdrop-contained ? contain : root.backdrop-stretched ? fill : cover;
+        accessible-role: none;
+    }
+
     // Sees every key press first (capture), so shortcuts work wherever the focus is.
     // Takes the focus only when asked (`focus-list`), never by itself on a click.
     keys := FocusScope {
@@ -1640,7 +1660,7 @@ export component AppWindow inherits Window {
             }
             Rectangle {
                 height: Theme.row-height;
-                background: Theme.chrome;
+                background: Theme.chrome-fill;
                 HorizontalLayout {
                     padding-left: Theme.inset + 4px;
                     padding-right: Theme.inset + 4px;

@@ -1227,6 +1227,24 @@ msgstr "舒适"
 
 #: crates/gezik-config/src/schema/table.rs
 #, fuzzy
+msgctxt "choice:layout.background-fit"
+msgid "cover"
+msgstr "填满"
+
+#: crates/gezik-config/src/schema/table.rs
+#, fuzzy
+msgctxt "choice:layout.background-fit"
+msgid "contain"
+msgstr "适应"
+
+#: crates/gezik-config/src/schema/table.rs
+#, fuzzy
+msgctxt "choice:layout.background-fit"
+msgid "stretch"
+msgstr "拉伸"
+
+#: crates/gezik-config/src/schema/table.rs
+#, fuzzy
 msgctxt "choice:view.icons"
 msgid "system"
 msgstr "系统"
@@ -1536,6 +1554,22 @@ msgstr "{0}：应为 \"left\"、\"right\" 或 \"hidden\"，实际为“{1}”"
 #, fuzzy
 msgid "{0}: expected \"compact\" or \"comfortable\", got \"{1}\""
 msgstr "{0}：应为 \"compact\" 或 \"comfortable\"，实际为“{1}”"
+
+#: crates/gezik-config/src/settings.rs
+#, fuzzy
+msgid "{0}: expected \"cover\", \"contain\" or \"stretch\", got \"{1}\""
+msgstr "{0}：应为 \"cover\"、\"contain\" 或 \"stretch\"，实际为 \"{1}\""
+
+#: crates/gezik-config/src/settings.rs
+#, fuzzy
+msgid "{0}: \"{1}\" must be a full path or the name of a file in the backgrounds folder (it is ignored)"
+msgstr "{0}：\"{1}\" 必须是完整路径或 backgrounds 文件夹中文件的名称（已忽略）"
+
+#: crates/gezik-config/src/settings.rs
+#: crates/gezik-config/src/theme.rs
+#, fuzzy
+msgid "{0}: expected a number from {1} to {2}, got {3}"
+msgstr "{0}：应为 {1} 到 {2} 之间的数字，实际为 {3}"
 
 #: crates/gezik-config/src/settings.rs
 #, fuzzy
@@ -3211,11 +3245,6 @@ msgstr "未找到基础主题“{}”或存在循环；改用“dark”"
 #, fuzzy
 msgid "{0}: expected \"#rrggbb\" or \"#rrggbbaa\", got {1}"
 msgstr "{0}：应为“#rrggbb”或“#rrggbbaa”，实际为 {1}"
-
-#: crates/gezik-config/src/theme.rs
-#, fuzzy
-msgid "{0}: expected a number from {1} to {2}, got {3}"
-msgstr "{0}：应为 {1} 到 {2} 之间的数字，实际为 {3}"
 
 #: crates/gezik-config/src/theme_source.rs
 #, fuzzy
@@ -4937,6 +4966,8 @@ msgid "Files"
 msgstr "文件"
 
 #: crates/gezik-core/src/search.rs
+#: crates/gezik-platform/src/choose_picture/windows.rs
+#: crates/gezik-platform/src/linux/portal.rs
 #, fuzzy
 msgid "Pictures"
 msgstr "图片"
@@ -5866,6 +5897,11 @@ msgstr "无声音：音频队列已停止"
 msgid "No sound: {}"
 msgstr "无声音：{}"
 
+#: crates/gezik-platform/src/choose_picture/linux.rs
+#, fuzzy
+msgid "install zenity or kdialog, or type the path"
+msgstr "请安装 zenity 或 kdialog，或输入路径"
+
 #: crates/gezik-platform/src/clipboard.rs
 #, fuzzy
 msgid "no system clipboard for files"
@@ -6497,6 +6533,11 @@ msgstr "另一个文件管理器响应“在文件夹中显示”"
 #, fuzzy
 msgid "Show or hide Gezik"
 msgstr "显示或隐藏 Gezik"
+
+#: crates/gezik-platform/src/linux/portal.rs
+#, fuzzy
+msgid "Background picture"
+msgstr "背景图片"
 
 #: crates/gezik-platform/src/mac/finder.rs
 #, fuzzy
@@ -7342,6 +7383,30 @@ msgstr "压缩包："
 #, fuzzy
 msgid "Add"
 msgstr "添加"
+
+#: crates/gezik/src/backdrop.rs
+#: crates/gezik/src/settings_backup.rs
+#: crates/gezik/src/settings_window.rs
+#, fuzzy
+msgid "Cannot read {0}: {1}"
+msgstr "无法读取 {0}：{1}"
+
+#. {0} is a setting's title, {1} why its value is refused.
+#: crates/gezik/src/background.rs
+#: crates/gezik/src/settings_window.rs
+#, fuzzy
+msgid "{0}: {1} — not written"
+msgstr "{0}：{1} — 未写入"
+
+#: crates/gezik/src/background.rs
+#, fuzzy
+msgid "not a file"
+msgstr "不是文件"
+
+#: crates/gezik/src/background.rs
+#, fuzzy
+msgid "larger than {} MB"
+msgstr "大于 {} MB"
 
 #: crates/gezik/src/batch_rename.rs
 #, fuzzy
@@ -8563,6 +8628,7 @@ msgstr "在新标签页中搜索"
 
 #: crates/gezik/src/context_menu.rs
 #: crates/gezik/ui/widgets/drop-stack.slint
+#: crates/gezik/ui/widgets/settings.slint
 #, fuzzy
 msgid "Clear"
 msgstr "清除"
@@ -11383,6 +11449,7 @@ msgid "Paused after errors"
 msgstr "出错后已暂停"
 
 #: crates/gezik/src/operations.rs
+#: crates/gezik/ui/widgets/settings.slint
 #, fuzzy
 msgid "{}%"
 msgstr "{}%"
@@ -12594,12 +12661,6 @@ msgid "Choose a file first"
 msgstr "请先选择一个文件"
 
 #: crates/gezik/src/settings_backup.rs
-#: crates/gezik/src/settings_window.rs
-#, fuzzy
-msgid "Cannot read {0}: {1}"
-msgstr "无法读取 {0}：{1}"
-
-#: crates/gezik/src/settings_backup.rs
 #, fuzzy
 msgid "Cannot read the themes folder: {}"
 msgstr "无法读取主题文件夹：{}"
@@ -12826,12 +12887,6 @@ msgstr "打开 settings.toml"
 msgid "Open Config Folder"
 msgstr "打开配置文件夹"
 
-#. {0} is a setting's title, {1} why its value is refused.
-#: crates/gezik/src/settings_window.rs
-#, fuzzy
-msgid "{0}: {1} — not written"
-msgstr "{0}：{1} — 未写入"
-
 #: crates/gezik/src/settings_window.rs
 #, fuzzy
 msgid "Change it in settings.toml or System Integration"
@@ -12846,6 +12901,11 @@ msgstr "恢复为共享值"
 #, fuzzy
 msgid "Only on this computer now"
 msgstr "现在仅用于此电脑"
+
+#: crates/gezik/src/settings_window.rs
+#, fuzzy
+msgid "Cannot open the file chooser: {}"
+msgstr "无法打开文件选择器：{}"
 
 #: crates/gezik/src/settings_window.rs
 #, fuzzy
@@ -16044,6 +16104,11 @@ msgstr "请为 {} 按键：Escape 取消，Backspace 清除按键"
 
 #: crates/gezik/ui/widgets/settings.slint
 #, fuzzy
+msgid "Browse…"
+msgstr "浏览…"
+
+#: crates/gezik/ui/widgets/settings.slint
+#, fuzzy
 msgid "Menu of {}"
 msgstr "{} 的菜单"
 
@@ -16324,6 +16389,42 @@ msgstr "减少动画"
 msgctxt "setting:layout.reduce-motion"
 msgid "true: no fades on hover and popups."
 msgstr "true：悬停和弹出时无淡入淡出效果。"
+
+#: crates/gezik-config/templates/settings.toml
+#, fuzzy
+msgctxt "setting:layout.background-picture"
+msgid "Background picture"
+msgstr "背景图片"
+
+#: crates/gezik-config/templates/settings.toml
+#, fuzzy
+msgctxt "setting:layout.background-picture"
+msgid "A picture behind the window (png, jpg, webp, gif or bmp); empty = none. Gezik copies the one chosen in Settings into its backgrounds folder and writes the copy's name here. A full path written in settings.toml, or one with a token (\"{pictures}/sea.jpg\"), is used where it is."
+msgstr "窗口后面的图片（png、jpg、webp、gif 或 bmp）；空 = 无。Gezik 会把在设置中选择的图片复制到 backgrounds 文件夹，并在此写入副本的名称。在 settings.toml 中写入的完整路径或带标记的路径（\"{pictures}/sea.jpg\"）则在原处使用。"
+
+#: crates/gezik-config/templates/settings.toml
+#, fuzzy
+msgctxt "setting:layout.background-fit"
+msgid "Background fit"
+msgstr "背景适应方式"
+
+#: crates/gezik-config/templates/settings.toml
+#, fuzzy
+msgctxt "setting:layout.background-fit"
+msgid "cover (fills the window, the edges cut off) | contain (the whole picture) | stretch (fills the window, distorted)"
+msgstr "cover（填满窗口，裁去边缘）| contain（完整图片）| stretch（填满窗口，会变形）"
+
+#: crates/gezik-config/templates/settings.toml
+#, fuzzy
+msgctxt "setting:layout.background-opacity"
+msgid "Background opacity"
+msgstr "背景不透明度"
+
+#: crates/gezik-config/templates/settings.toml
+#, fuzzy
+msgctxt "setting:layout.background-opacity"
+msgid "How much of the picture shows through the theme's background, in percent: 5 to 35."
+msgstr "图片透过主题背景显示的程度，以百分比表示：5 到 35。"
 
 #: crates/gezik-config/templates/settings.toml
 #, fuzzy
@@ -17015,6 +17116,10 @@ msgctxt "setting:commands"
 msgid "Commands"
 msgstr "命令"
 
+#~ #, fuzzy
+#~ msgctxt "setting:layout.background-picture"
+#~ msgid "A picture behind the window: the full path of a png, jpg, webp, gif or bmp file, or one with a token (\"{pictures}/sea.jpg\"); empty = none."
+#~ msgstr "窗口后面的图片：png、jpg、webp、gif 或 bmp 文件的完整路径，或带标记的路径（\"{pictures}/sea.jpg\"）；留空 = 无。"
 #~ #, fuzzy
 #~ msgid "Small icons"
 #~ msgstr "小图标"

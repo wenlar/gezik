@@ -4,6 +4,8 @@
 
 use std::path::Path;
 
+use gezik_core::view::PictureFit;
+
 use crate::Rgba;
 
 /// Files bigger than this are not decoded (the system thumbnail is used instead).
@@ -101,6 +103,46 @@ pub fn decode_image_into<B>(
         }
     }
     Ok(out)
+}
+
+/// Decodes a picture onto `width` × `height` as `fit` says, centred; what `Contain` leaves free
+/// is transparent. Limits as `decode_image`.
+pub fn decode_fitted(path: &Path, width: u32, height: u32, fit: PictureFit) -> Result<Rgba, String> {
+    let picture = decode_oriented(path)?;
+    let (from, to) = ((picture.width(), picture.height()), (width.max(1), height.max(1)));
+    let pixels = match fit {
+        PictureFit::Cover => {
+            let (x, y, w, h) = centred(from, to);
+            let part = image::imageops::crop_imm(&picture, x, y, w, h);
+            image::imageops::thumbnail(&*part, to.0, to.1)
+        }
+        PictureFit::Stretch => image::imageops::thumbnail(&picture, to.0, to.1),
+        PictureFit::Contain => {
+            let (x, y, w, h) = centred(to, from);
+            let whole = image::imageops::thumbnail(&picture, w, h);
+            drop(picture);
+            let mut all = image::RgbaImage::new(to.0, to.1);
+            image::imageops::replace(&mut all, &whole, x.into(), y.into());
+            all
+        }
+    };
+    Ok(Rgba { width: pixels.width(), height: pixels.height(), pixels: pixels.into_raw() })
+}
+
+/// Whether Gezik can show the picture: decoded once, as damage may be anywhere in the file.
+pub fn check_picture(path: &Path) -> Result<(), String> {
+    decode_oriented(path).map(drop)
+}
+
+/// The largest centred part (x, y, width, height) of `from` with `to`'s aspect.
+fn centred(from: (u32, u32), to: (u32, u32)) -> (u32, u32, u32, u32) {
+    let (fw, fh) = (u64::from(from.0.max(1)), u64::from(from.1.max(1)));
+    let (tw, th) = (u64::from(to.0.max(1)), u64::from(to.1.max(1)));
+    // Compared as fw / fh against tw / th; the results are at most fw and fh, so they fit.
+    // To the nearest pixel: nearly the same aspect leaves no line free.
+    let part = |side: u64, a: u64, b: u64| ((side * a + b / 2) / b).max(1);
+    let (w, h) = if fw * th > tw * fh { (part(fh, tw, th), fh) } else { (fw, part(fw, th, tw)) };
+    (((fw - w) / 2) as u32, ((fh - h) / 2) as u32, w as u32, h as u32)
 }
 
 /// The whole picture, turned as its EXIF orientation says, within the decode limits.
@@ -337,17 +379,83 @@ mod tests {
     }
 
     #[test]
+    fn the_covering_part_is_centred_and_keeps_the_aspect() {
+        assert_eq!(centred((400, 100), (100, 100)), (150, 0, 100, 100), "too wide: the sides go");
+        assert_eq!(centred((100, 400), (200, 100)), (0, 175, 100, 50), "too tall: top and bottom go");
+        assert_eq!(centred((1920, 1080), (2560, 1440)), (0, 0, 1920, 1080), "the same aspect: all of it");
+        assert_eq!(centred((8192, 1), (1, 8192)), (4095, 0, 1, 1), "never empty");
+        assert_eq!(centred((1, 8192), (8192, 1)), (0, 4095, 1, 1));
+        assert_eq!(centred((0, 0), (0, 0)), (0, 0, 1, 1));
+        assert_eq!(centred((1365, 768), (1920, 1080)), (0, 0, 1365, 768), "nearly the same: no line free");
+    }
+
+    #[test]
+    fn contain_and_stretch_show_the_whole_picture() {
+        use PictureFit::{Contain, Stretch};
+        let dir = temp("fits");
+        let path = dir.join("picture.png");
+        // The rectangle (x, y, width, height) where a picture with a white edge ends up.
+        let shown = |(pw, ph): (u32, u32), (w, h): (u32, u32), fit| {
+            let color = |x, y| {
+                let edge = x == 0 || y == 0 || x == pw - 1 || y == ph - 1;
+                image::Rgb([if edge { 255 } else { 0 }; 3])
+            };
+            image::RgbImage::from_fn(pw, ph, color).save(&path).unwrap();
+            let out = decode_fitted(&path, w, h, fit).unwrap();
+            assert_eq!((out.width, out.height, out.pixels.len()), (w, h, (w * h * 4) as usize));
+            let pixels = out.pixels.as_chunks::<4>().0;
+            // 254: enlarging rounds down (the image crate).
+            assert!(pixels.iter().all(|px| px[3] >= 254 || *px == [0; 4]), "nothing half there");
+            let all = || (0..h).flat_map(|y| (0..w).map(move |x| (x, y)));
+            let opaque: Vec<_> = all().filter(|(x, y)| pixels[(y * w + x) as usize][3] > 0).collect();
+            let (left, right) = (opaque.iter().map(|p| p.0).min().unwrap(), opaque.iter().map(|p| p.0).max().unwrap());
+            let (top, bottom) = (opaque[0].1, opaque.last().unwrap().1);
+            assert_eq!(opaque.len() as u32, (right - left + 1) * (bottom - top + 1), "a rectangle");
+            for (x, y) in [(left, top), (right, top), (left, bottom), (right, bottom)] {
+                assert!(pixels[(y * w + x) as usize][0] > 0, "{x}, {y}: the picture's edge is there");
+            }
+            (left, top, right - left + 1, bottom - top + 1)
+        };
+        assert_eq!(shown((40, 20), (100, 100), Contain), (0, 25, 100, 50), "enlarged");
+        assert_eq!(shown((200, 400), (100, 100), Contain), (25, 0, 50, 100), "shrunk");
+        assert_eq!(shown((8192, 1), (64, 48), Contain), (0, 23, 64, 1), "never empty");
+        assert_eq!(shown((1, 8192), (64, 48), Contain), (31, 0, 1, 48));
+        assert_eq!(shown((3, 3), (1, 500), Contain), (0, 249, 1, 1));
+        for size in [(40, 20), (20, 400), (8192, 1), (1, 8192), (1, 1)] {
+            assert_eq!(shown(size, (64, 48), Stretch), (0, 0, 64, 48), "{size:?}");
+        }
+        assert_eq!(decode_fitted(&path, 0, 0, Contain).unwrap().pixels.len(), 4);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_cover_has_the_size_asked_for_and_the_middle_of_the_picture() {
+        let dir = temp("cover");
+        // Red, green and blue thirds side by side.
+        let path = dir.join("thirds.png");
+        let color = |x: u32| image::Rgb([[255, 0, 0], [0, 255, 0], [0, 0, 255]][(x / 100) as usize]);
+        image::RgbImage::from_fn(300, 100, |x, _| color(x)).save(&path).unwrap();
+        for (w, h) in [(50, 50), (400, 400)] {
+            let cover = decode_fitted(&path, w, h, PictureFit::Cover).unwrap();
+            assert_eq!((cover.width, cover.height, cover.pixels.len()), (w, h, (w * h * 4) as usize));
+            assert!(cover.pixels.chunks(4).all(|px| px == [0, 255, 0, 255]), "{w}x{h}: only the middle third");
+        }
+        assert!(decode_fitted(&dir.join("missing.png"), 10, 10, PictureFit::Cover).is_err());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
     fn refuses_huge_and_broken_images() {
         let dir = temp("refuse");
         let wide = dir.join("wide.png");
         png(&wide, MAX_DECODE_SIDE + 1, 1);
-        assert!(decode_image(&wide, 64).is_err());
+        assert!(decode_image(&wide, 64).is_err() && decode_fitted(&wide, 64, 64, PictureFit::Cover).is_err());
         let broken = dir.join("broken.png");
         std::fs::write(&broken, b"\x89PNG\r\n\x1a\nnot really").unwrap();
-        assert!(decode_image(&broken, 64).is_err());
+        assert!(decode_image(&broken, 64).is_err() && decode_fitted(&broken, 64, 64, PictureFit::Cover).is_err());
         let text = dir.join("text.jpg");
         std::fs::write(&text, "hello").unwrap();
-        assert!(decode_image(&text, 64).is_err());
+        assert!(decode_image(&text, 64).is_err() && decode_fitted(&text, 64, 64, PictureFit::Cover).is_err());
         assert!(decode_image(&dir.join("missing.png"), 64).is_err());
         let _ = std::fs::remove_dir_all(&dir);
     }

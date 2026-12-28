@@ -319,8 +319,12 @@ fn three_page_pdf(d: &Path) -> PathBuf {
 
 /// The real PDF worker (`examples/pdf_worker.rs`, built by `cargo test -p gezik-batch`).
 fn pdf_worker() -> Worker {
-    let deps = std::env::current_exe().unwrap().parent().unwrap().to_path_buf();
-    let program = deps.parent().unwrap().join("examples").join(format!("pdf_worker{}", std::env::consts::EXE_SUFFIX));
+    let exe = std::env::current_exe().unwrap();
+    let program = exe
+        .ancestors()
+        .map(|dir| dir.join("examples").join(format!("pdf_worker{}", std::env::consts::EXE_SUFFIX)))
+        .find(|p| p.is_file())
+        .unwrap_or_default();
     assert!(program.is_file(), "{} is missing: run `cargo test -p gezik-batch`", program.display());
     Worker { program, args: vec![WORKER_ARG.into()] }
 }

@@ -578,7 +578,7 @@ export component PaneView inherits Rectangle {
         }
         Rectangle {
             height: Theme.toolbar-height;
-            background: Theme.chrome;
+            background: Theme.chrome-fill;
             HorizontalLayout {
                 padding-left: Theme.inset + 4px;
                 padding-right: Theme.inset + 4px;
@@ -732,7 +732,7 @@ export component PaneView inherits Rectangle {
                 // The sheet: the column header and the list or grid on the content color. Its
                 // frame is drawn over them; they are not clipped to its corners (spec 13.7).
                 Rectangle {
-                    background: Theme.background;
+                    background: Theme.sheet-fill;
                     border-radius: Theme.sheet-radius;
                     if root.view-mode == 2: ColumnView {
                         width: parent.width;

@@ -1015,6 +1015,21 @@ msgid "comfortable"
 msgstr "rahat"
 
 #: crates/gezik-config/src/schema/table.rs
+msgctxt "choice:layout.background-fit"
+msgid "cover"
+msgstr "kapla"
+
+#: crates/gezik-config/src/schema/table.rs
+msgctxt "choice:layout.background-fit"
+msgid "contain"
+msgstr "sığdır"
+
+#: crates/gezik-config/src/schema/table.rs
+msgctxt "choice:layout.background-fit"
+msgid "stretch"
+msgstr "esnet"
+
+#: crates/gezik-config/src/schema/table.rs
 msgctxt "choice:view.icons"
 msgid "system"
 msgstr "sistem"
@@ -1273,6 +1288,19 @@ msgstr "{0}: \"left\", \"right\" ya da \"hidden\" bekleniyordu, gelen: \"{1}\""
 #: crates/gezik-config/src/settings.rs
 msgid "{0}: expected \"compact\" or \"comfortable\", got \"{1}\""
 msgstr "{0}: \"compact\" ya da \"comfortable\" bekleniyordu, gelen: \"{1}\""
+
+#: crates/gezik-config/src/settings.rs
+msgid "{0}: expected \"cover\", \"contain\" or \"stretch\", got \"{1}\""
+msgstr "{0}: \"cover\", \"contain\" ya da \"stretch\" bekleniyordu, gelen: \"{1}\""
+
+#: crates/gezik-config/src/settings.rs
+msgid "{0}: \"{1}\" must be a full path or the name of a file in the backgrounds folder (it is ignored)"
+msgstr "{0}: \"{1}\" tam yol ya da backgrounds klasöründeki bir dosyanın adı olmalı (yok sayılır)"
+
+#: crates/gezik-config/src/settings.rs
+#: crates/gezik-config/src/theme.rs
+msgid "{0}: expected a number from {1} to {2}, got {3}"
+msgstr "{0}: {1} ile {2} arasında bir sayı bekleniyordu, {3} geldi"
 
 #: crates/gezik-config/src/settings.rs
 msgid "{0}: \"{1}\" is not a language code"
@@ -2657,10 +2685,6 @@ msgstr "temel tema \"{}\" bulunamadı ya da döngü oluşturuyor; yerine \"dark\
 #: crates/gezik-config/src/theme.rs
 msgid "{0}: expected \"#rrggbb\" or \"#rrggbbaa\", got {1}"
 msgstr "{0}: \"#rrggbb\" ya da \"#rrggbbaa\" bekleniyordu, {1} geldi"
-
-#: crates/gezik-config/src/theme.rs
-msgid "{0}: expected a number from {1} to {2}, got {3}"
-msgstr "{0}: {1} ile {2} arasında bir sayı bekleniyordu, {3} geldi"
 
 #: crates/gezik-config/src/theme_source.rs
 msgid "Paste a GitHub repository or an https address of a .toml file"
@@ -4064,6 +4088,8 @@ msgid "Files"
 msgstr "Dosyalar"
 
 #: crates/gezik-core/src/search.rs
+#: crates/gezik-platform/src/choose_picture/windows.rs
+#: crates/gezik-platform/src/linux/portal.rs
 msgid "Pictures"
 msgstr "Resimler"
 
@@ -4824,6 +4850,10 @@ msgstr "Ses yok: ses kuyruğu durdu"
 msgid "No sound: {}"
 msgstr "Ses yok: {}"
 
+#: crates/gezik-platform/src/choose_picture/linux.rs
+msgid "install zenity or kdialog, or type the path"
+msgstr "zenity veya kdialog kurun ya da yolu yazın"
+
 #: crates/gezik-platform/src/clipboard.rs
 msgid "no system clipboard for files"
 msgstr "dosyalar için sistem panosu yok"
@@ -5332,6 +5362,10 @@ msgstr "\"Klasörde göster\" isteğini başka bir dosya yöneticisi yanıtlıyo
 #: crates/gezik-platform/src/linux/portal.rs
 msgid "Show or hide Gezik"
 msgstr "Gezik'i göster ya da gizle"
+
+#: crates/gezik-platform/src/linux/portal.rs
+msgid "Background picture"
+msgstr "Arka plan resmi"
 
 #: crates/gezik-platform/src/mac/finder.rs
 msgid "The name is not valid UTF-8"
@@ -6019,6 +6053,26 @@ msgstr "Arşiv:"
 #: crates/gezik/src/tags.rs
 msgid "Add"
 msgstr "Ekle"
+
+#: crates/gezik/src/backdrop.rs
+#: crates/gezik/src/settings_backup.rs
+#: crates/gezik/src/settings_window.rs
+msgid "Cannot read {0}: {1}"
+msgstr "{0} okunamıyor: {1}"
+
+#. {0} is a setting's title, {1} why its value is refused.
+#: crates/gezik/src/background.rs
+#: crates/gezik/src/settings_window.rs
+msgid "{0}: {1} — not written"
+msgstr "{0}: {1} — yazılmadı"
+
+#: crates/gezik/src/background.rs
+msgid "not a file"
+msgstr "dosya değil"
+
+#: crates/gezik/src/background.rs
+msgid "larger than {} MB"
+msgstr "{} MB'den büyük"
 
 #: crates/gezik/src/batch_rename.rs
 msgid "reading the folders…"
@@ -7016,6 +7070,7 @@ msgstr "Yeni sekmede ara"
 
 #: crates/gezik/src/context_menu.rs
 #: crates/gezik/ui/widgets/drop-stack.slint
+#: crates/gezik/ui/widgets/settings.slint
 msgid "Clear"
 msgstr "Temizle"
 
@@ -9313,6 +9368,7 @@ msgid "Paused after errors"
 msgstr "Hatalardan sonra duraklatıldı"
 
 #: crates/gezik/src/operations.rs
+#: crates/gezik/ui/widgets/settings.slint
 msgid "{}%"
 msgstr "%{}"
 
@@ -10296,11 +10352,6 @@ msgid "Choose a file first"
 msgstr "Önce bir dosya seçin"
 
 #: crates/gezik/src/settings_backup.rs
-#: crates/gezik/src/settings_window.rs
-msgid "Cannot read {0}: {1}"
-msgstr "{0} okunamıyor: {1}"
-
-#: crates/gezik/src/settings_backup.rs
 msgid "Cannot read the themes folder: {}"
 msgstr "Temalar klasörü okunamıyor: {}"
 
@@ -10483,11 +10534,6 @@ msgstr "settings.toml dosyasını aç"
 msgid "Open Config Folder"
 msgstr "Yapılandırma klasörünü aç"
 
-#. {0} is a setting's title, {1} why its value is refused.
-#: crates/gezik/src/settings_window.rs
-msgid "{0}: {1} — not written"
-msgstr "{0}: {1} — yazılmadı"
-
 #: crates/gezik/src/settings_window.rs
 msgid "Change it in settings.toml or System Integration"
 msgstr "settings.toml dosyasında ya da Sistem tümleştirmesi bölümünde değiştirin"
@@ -10499,6 +10545,10 @@ msgstr "Yeniden paylaşılan değer"
 #: crates/gezik/src/settings_window.rs
 msgid "Only on this computer now"
 msgstr "Artık yalnız bu bilgisayarda"
+
+#: crates/gezik/src/settings_window.rs
+msgid "Cannot open the file chooser: {}"
+msgstr "Dosya seçme penceresi açılamıyor: {}"
 
 #: crates/gezik/src/settings_window.rs
 msgid "Cannot open {0}: {1}"
@@ -13078,6 +13128,10 @@ msgid "Press the keys for {}: Escape cancels, Backspace leaves it no key"
 msgstr "{} için tuşlara basın: Esc iptal eder, Backspace tuşsuz bırakır"
 
 #: crates/gezik/ui/widgets/settings.slint
+msgid "Browse…"
+msgstr "Gözat…"
+
+#: crates/gezik/ui/widgets/settings.slint
 msgid "Menu of {}"
 msgstr "{} menüsü"
 
@@ -13310,6 +13364,36 @@ msgstr "Hareketi azalt"
 msgctxt "setting:layout.reduce-motion"
 msgid "true: no fades on hover and popups."
 msgstr "true: üzerine gelince ve açılır pencerelerde solma yok."
+
+#: crates/gezik-config/templates/settings.toml
+msgctxt "setting:layout.background-picture"
+msgid "Background picture"
+msgstr "Arka plan resmi"
+
+#: crates/gezik-config/templates/settings.toml
+msgctxt "setting:layout.background-picture"
+msgid "A picture behind the window (png, jpg, webp, gif or bmp); empty = none. Gezik copies the one chosen in Settings into its backgrounds folder and writes the copy's name here. A full path written in settings.toml, or one with a token (\"{pictures}/sea.jpg\"), is used where it is."
+msgstr "Pencerenin arkasında bir resim (png, jpg, webp, gif veya bmp); boş = resim yok. Gezik, Ayarlar'da seçilen resmi backgrounds klasörüne kopyalar ve kopyanın adını buraya yazar. settings.toml'a yazılan tam yol ya da belirteçli yol (\"{pictures}/sea.jpg\") olduğu yerden kullanılır."
+
+#: crates/gezik-config/templates/settings.toml
+msgctxt "setting:layout.background-fit"
+msgid "Background fit"
+msgstr "Arka plan yerleşimi"
+
+#: crates/gezik-config/templates/settings.toml
+msgctxt "setting:layout.background-fit"
+msgid "cover (fills the window, the edges cut off) | contain (the whole picture) | stretch (fills the window, distorted)"
+msgstr "cover (pencereyi doldurur, kenarları kesilir) | contain (resmin tamamı) | stretch (pencereyi doldurur, oranı bozulur)"
+
+#: crates/gezik-config/templates/settings.toml
+msgctxt "setting:layout.background-opacity"
+msgid "Background opacity"
+msgstr "Arka plan opaklığı"
+
+#: crates/gezik-config/templates/settings.toml
+msgctxt "setting:layout.background-opacity"
+msgid "How much of the picture shows through the theme's background, in percent: 5 to 35."
+msgstr "Resmin ne kadarının temanın arka planından göründüğü, yüzde olarak: 5 ile 35 arası."
 
 #: crates/gezik-config/templates/settings.toml
 msgctxt "setting:view.icons"
@@ -13886,6 +13970,9 @@ msgctxt "setting:commands"
 msgid "Commands"
 msgstr "Komutlar"
 
+#~ msgctxt "setting:layout.background-picture"
+#~ msgid "A picture behind the window: the full path of a png, jpg, webp, gif or bmp file, or one with a token (\"{pictures}/sea.jpg\"); empty = none."
+#~ msgstr "Pencerenin arkasında bir resim: png, jpg, webp, gif veya bmp dosyasının tam yolu ya da belirteçli bir yol (\"{pictures}/sea.jpg\"); boş = resim yok."
 #~ msgid "Small icons"
 #~ msgstr "Küçük simgeler"
 #~ msgid "Medium icons"

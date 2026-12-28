@@ -116,7 +116,7 @@ pub fn literal(kind: Kind, input: &str) -> Option<String> {
     let input = input.trim();
     match kind {
         Kind::Bool => matches!(input, "true" | "false").then(|| input.to_owned()),
-        Kind::Int => input.parse::<i64>().ok().map(|n| n.to_string()),
+        Kind::Int | Kind::Percent(..) => input.parse::<i64>().ok().map(|n| n.to_string()),
         Kind::Choice(options) if !options.contains(&input) => None,
         Kind::Choice(_) if matches!(input, "true" | "false") || input.bytes().all(|b| b.is_ascii_digit()) => {
             Some(input.to_owned())
@@ -194,7 +194,7 @@ mod tests {
             if line {
                 assert!(!described[i].description.is_empty(), "{path} has no comment in the template");
             }
-            if matches!(field.kind, Kind::Bool | Kind::Choice(_) | Kind::Int | Kind::Theme | Kind::Language) {
+            if !matches!(field.kind, Kind::Text | Kind::Path | Kind::Integration | Kind::List) {
                 assert!(!described[i].default.is_empty(), "{path} has no default");
             }
         }
@@ -214,6 +214,14 @@ mod tests {
                     assert_eq!(check(field, &text), Ok(()), "{} = {text}", field.path());
                 }
                 assert!(options.contains(&described[i].default.as_str()), "{}: {:?}", field.path(), described[i]);
+            }
+            if let Kind::Percent(low, high) = field.kind {
+                for n in [low, high] {
+                    assert_eq!(check(field, &n.to_string()), Ok(()), "{} = {n}", field.path());
+                }
+                for n in [low - 1, high + 1] {
+                    assert!(check(field, &n.to_string()).is_err(), "{} = {n}", field.path());
+                }
             }
             if let Some(default) = &described[i].literal {
                 assert_eq!(check(field, default), Ok(()), "{} = {default}", field.path());

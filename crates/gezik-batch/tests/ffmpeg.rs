@@ -82,9 +82,9 @@ fn exe(d: &Path, name: &str) -> PathBuf {
 /// The fake ffmpeg that `cargo test` builds with the examples (as a program, not a test:
 /// `target/<profile>/examples/fake_ffmpeg[.exe]`).
 fn fake() -> PathBuf {
-    let deps = std::env::current_exe().unwrap().parent().unwrap().to_path_buf();
+    let exe = std::env::current_exe().unwrap();
     let name = format!("fake_ffmpeg{}", std::env::consts::EXE_SUFFIX);
-    let path = deps.parent().unwrap().join("examples").join(name);
+    let path = exe.ancestors().map(|dir| dir.join("examples").join(&name)).find(|p| p.is_file()).unwrap_or_default();
     assert!(
         path.is_file(),
         "{} is missing: run `cargo test -p gezik-batch` (it builds the examples; `--test ffmpeg` alone does not)",

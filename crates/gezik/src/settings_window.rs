@@ -8,7 +8,9 @@ mod backup;
 mod shortcuts;
 mod themes;
 
+use std::any::Any;
 use std::cell::{Cell, RefCell};
+use std::path::PathBuf;
 use std::rc::Rc;
 use std::time::Duration;
 
@@ -20,9 +22,11 @@ use gezik_config::store::{ConfigFiles, ConfigStore};
 use gezik_config::theme::{BUILTIN_THEMES, ResolvedTheme};
 use gezik_core::nav::Location;
 use gezik_i18n::{t, tn, tx};
+use gezik_platform::choose_picture::Chosen;
 use slint::winit_030::{EventResult, WinitWindowAccessor, winit};
 use slint::{ComponentHandle, Model, ModelRc, SharedString, VecModel};
 
+use crate::background::Wish;
 use crate::settings_backup::Folders;
 use crate::{SettingItem, SettingsWindow, Theme};
 use shortcuts::Pressed;
@@ -218,6 +222,7 @@ impl Shown {
                     .collect()
             }
             Kind::Language => self.languages.iter().map(SharedString::from).collect(),
+            Kind::Percent(low, high) => [low, high].map(|n| SharedString::from(n.to_string())).to_vec(),
             _ => Vec::new(),
         };
         SettingItem {
@@ -227,6 +232,7 @@ impl Shown {
                 Kind::Int | Kind::Text | Kind::Path => 2,
                 Kind::List => 3,
                 Kind::Integration => 4,
+                Kind::Percent(..) => 8,
             },
             title: t(&field.context(), &field.title()).as_ref().into(),
             key: field.path().into(),
@@ -241,6 +247,7 @@ impl Shown {
                 (Some(_), false) => 1,
                 (Some(_), true) => 2,
             },
+            browse: field.key == PICTURE,
         }
     }
 
@@ -269,8 +276,7 @@ impl Shown {
     }
 
     /// The change `input` makes to row `row`'s field, or why it makes none.
-    fn change(&self, row: usize, input: &str) -> Result<Option<SettingsChange>, String> {
-        let i = *self.rows.get(row).ok_or_else(String::new)?;
+    fn change_field(&self, i: usize, input: &str) -> Result<Option<SettingsChange>, String> {
         if let Some(why) = self.locked() {
             return Err(t("", why).into_owned());
         }
@@ -335,6 +341,12 @@ fn value_change(field: &Field, literal: Option<String>) -> SettingsChange {
     SettingsChange::Value { table: field.table.map(str::to_owned), key: field.key.to_owned(), value: literal }
 }
 
+/// The one path with a Browse… button.
+const PICTURE: &str = crate::background::KEY;
+
+/// What Browse… hands the dialog, for its answer.
+type ChosenPicture = Box<dyn FnOnce(Chosen) + Send>;
+
 struct Open {
     window: SettingsWindow,
     shown: RefCell<Shown>,
@@ -343,6 +355,11 @@ struct Open {
     previews: Cell<u64>,
     /// The status the rows last asked for (to tell it from an outcome said since).
     auto_status: RefCell<String>,
+    /// The open file dialog of Browse… and its number. It closes when this goes.
+    choosing: RefCell<Option<(u64, Box<dyn Any>)>>,
+    /// The picture path typed last, while it is copied: Enter and then leaving the field is one
+    /// choice.
+    typed: RefCell<String>,
 }
 
 thread_local! {
@@ -408,6 +425,8 @@ pub fn open() {
         rows: Rc::new(VecModel::default()),
         previews: Cell::new(0),
         auto_status: RefCell::default(),
+        choosing: RefCell::default(),
+        typed: RefCell::default(),
     });
     open.window.set_rows(ModelRc::from(open.rows.clone()));
     show_rows(&open, true);
@@ -486,6 +505,8 @@ fn with_settings<R>(f: impl FnOnce(&Settings) -> R) -> R {
 /// Lets the window go (its close button, the end of main).
 pub fn close() {
     let Some(open) = OPEN.with(|o| o.borrow_mut().take()) else { return };
+    // Before the window it belongs to.
+    open.choosing.take();
     let _ = open.window.hide();
     themes::stop();
     end_preview_now();
@@ -504,6 +525,7 @@ fn set_pages(window: &SettingsWindow) {
 pub fn refresh(files: &ConfigFiles) {
     let Some(open) = current() else { return };
     set_pages(&open.window);
+    open.typed.take();
     with_settings(|settings| open.shown.borrow_mut().read(files, settings));
     open.shown.borrow_mut().pick_rows();
     show_rows(&open, false);
@@ -627,19 +649,9 @@ fn bind(open: &Rc<Open>) {
                 }
                 return;
             }
-            let change = open.shown.borrow().change(row, &text);
-            match change {
-                Ok(Some(change)) => {
-                    say(&open, "");
-                    write(change);
-                }
-                Ok(None) => {}
-                Err(why) => {
-                    let field = open.shown.borrow().rows.get(row).map(|&i| &FIELDS[i]);
-                    let title = field.map(|f| t(&f.context(), &f.title()).into_owned()).unwrap_or_default();
-                    // TRANSLATORS: {0} is a setting's title, {1} why its value is refused.
-                    say_bad(&open, &t!("{0}: {1} — not written", title, why));
-                }
+            let field = open.shown.borrow().rows.get(row).copied();
+            if let Some(field) = field {
+                commit(&open, field, &text);
             }
         }
     });
@@ -718,6 +730,10 @@ fn bind(open: &Rc<Open>) {
                         crate::integration::with_current(crate::integration::Integration::open)
                     });
                 }
+                Some(Kind::Path) => browse(&open, |folders, done| {
+                    let window = open.window.window().window_handle();
+                    Ok(Box::new(gezik_platform::choose_picture::open(&window, folders, done)?))
+                }),
                 Some(_) => edit_file(),
                 None => {}
             }
@@ -825,7 +841,105 @@ fn open_folder_of(which: fn(&ConfigStore) -> std::path::PathBuf) {
 }
 
 /// Hands `change` to the writer; a failure shows in the status line.
+/// Writes `text` as field `i`'s value, or says why not.
+fn commit(open: &Open, i: usize, text: &str) {
+    let change = open.shown.borrow().change_field(i, text);
+    match change {
+        Ok(Some(change)) => {
+            let picture = gezik_config::settings::background_text(text);
+            if FIELDS[i].key == PICTURE && !picture.is_empty() {
+                if open.typed.replace(picture.to_owned()) != picture
+                    && let Some(store) = crate::windows::config()
+                {
+                    say(open, "");
+                    keep_picture(Wish::Keep(gezik_config::paths::background_path(picture, store.local_dir())));
+                }
+                return;
+            }
+            say(open, "");
+            write(change);
+        }
+        Ok(None) => {}
+        Err(why) => {
+            let title = t(&FIELDS[i].context(), &FIELDS[i].title()).into_owned();
+            // TRANSLATORS: {0} is a setting's title, {1} why its value is refused.
+            say_bad(open, &t!("{0}: {1} — not written", title, why));
+        }
+    }
+}
+
+/// Browse…: `choose` opens the system's file dialog in the first of the folders it gets that
+/// exists (a picture's used where it is, then Pictures), and hands back what closes the dialog
+/// when dropped. One dialog at a time; the window goes on meanwhile.
+fn browse(open: &Open, choose: impl FnOnce(Vec<PathBuf>, ChosenPicture) -> Result<Box<dyn Any>, String>) {
+    thread_local!(static LAST: Cell<u64> = const { Cell::new(0) });
+    if open.choosing.borrow().is_some() {
+        return;
+    }
+    let number = LAST.with(|last| {
+        last.set(last.get() + 1);
+        last.get()
+    });
+    let dirs = gezik_config::paths::KnownDirs::system();
+    let now = with_settings(|settings| settings.background_picture.clone());
+    // Gezik's own copy (a bare name) says nothing about where the user's pictures are.
+    let own = gezik_config::paths::is_background_name(&now);
+    let near = dirs.expand(&now).parent().filter(|_| !own).map(PathBuf::from);
+    let folders = near.into_iter().chain([dirs.expand("{pictures}")]).filter(|folder| folder.is_absolute()).collect();
+    let done = Box::new(move |result| {
+        let _ = slint::invoke_from_event_loop(move || chosen(number, result));
+    });
+    match choose(folders, done) {
+        Ok(dialog) => *open.choosing.borrow_mut() = Some((number, dialog)),
+        Err(why) => say_bad(open, &t!("Cannot open the file chooser: {}", why)),
+    }
+}
+
+/// Dialog `number` ended: its picture is kept as a typed one is. Nothing if Settings closed since.
+fn chosen(number: u64, result: Chosen) {
+    let Some(open) = current() else { return };
+    let ours = open.choosing.borrow_mut().take_if(|(of, _)| *of == number);
+    if ours.is_none() {
+        return;
+    }
+    match result {
+        Ok(Some(path)) => {
+            let locked = open.shown.borrow().locked();
+            match locked {
+                Some(why) => say_bad(&open, &t("", why)),
+                None => {
+                    say(&open, "");
+                    keep_picture(Wish::Keep(path));
+                }
+            }
+        }
+        Ok(None) => {}
+        Err(why) => say_bad(&open, &t!("Cannot open the file chooser: {}", why)),
+    }
+}
+
+/// Changes the background picture with Gezik's copy of it; a failure shows in the status line,
+/// here or (Settings closed meanwhile) in the main window's.
+fn keep_picture(wish: Wish) {
+    let Some(store) = crate::windows::config() else { return };
+    crate::background::change(store, wish, |result| {
+        let Err(why) = result else { return };
+        let _ = slint::invoke_from_event_loop(move || match current() {
+            Some(open) => {
+                open.typed.take();
+                say_bad(&open, &why);
+            }
+            None => note(why),
+        });
+    });
+}
+
 fn write(change: SettingsChange) {
+    if let SettingsChange::Value { key, .. } | SettingsChange::Local { key, .. } = &change
+        && key == PICTURE
+    {
+        return keep_picture(Wish::Write(change));
+    }
     let Some(config) = crate::windows::config() else { return };
     config.write_settings(change, |result| {
         if let Err(warning) = result {
@@ -1835,7 +1949,7 @@ fn end_preview_now() {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
 
     #[test]
@@ -1849,6 +1963,270 @@ mod tests {
         assert_eq!(choice_label(field("language"), "auto", &languages), "System: English");
         assert_eq!(choice_label(field("tray"), "false", &[]), "Off");
         assert_eq!(choice_label(field("hotkey"), "ctrl+alt+g", &[]), "ctrl+alt+g");
+    }
+
+    /// The Appearance page, for the pictures of backdrop.rs.
+    pub(crate) fn open_appearance() {
+        open_at(Page::Appearance);
+    }
+
+    /// A stand-in for the system's dialog: whether it is open.
+    struct StandIn(Rc<Cell<bool>>);
+
+    impl Drop for StandIn {
+        fn drop(&mut self) {
+            self.0.set(false);
+        }
+    }
+
+    /// Browse… with a stand-in for the dialog (no test opens a real one).
+    #[test]
+    fn browse_writes_the_chosen_picture_and_nothing_else() {
+        let root = std::env::temp_dir().join(format!("gezik-browse-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(root.join("files")).unwrap();
+        let store = ConfigStore::new(root.join("config"));
+        store.ensure_initialized().unwrap();
+        crate::windows::tests::platform();
+        let (window, _process) = crate::windows::tests::whole_window(&store, root.join("files"));
+        let written = || {
+            crate::background::flush();
+            store.written_backgrounds().unwrap().concat()
+        };
+        // The files Gezik keeps.
+        let kept = || -> Vec<String> {
+            let folder = store.local_dir().join("backgrounds");
+            std::fs::read_dir(folder).unwrap().map(|e| e.unwrap().file_name().into_string().unwrap()).collect()
+        };
+        let is_open = Rc::new(Cell::new(false));
+        let asked = Cell::new(0);
+        // Presses Browse…: the number the dialog's answer comes back with.
+        let press = || {
+            browse(&current().unwrap(), |folders, _done| {
+                asked.set(asked.get() + 1);
+                assert!(
+                    folders.iter().all(|f| f.is_absolute()),
+                    "a system without a Pictures folder gives none: {folders:?}"
+                );
+                is_open.set(true);
+                Ok(Box::new(StandIn(is_open.clone())))
+            });
+            current().unwrap().choosing.borrow().as_ref().unwrap().0
+        };
+        let status = || {
+            let open = current().unwrap();
+            (open.window.get_status().to_string(), open.window.get_status_bad())
+        };
+        open_at(Page::General);
+
+        // Cancelled, and a second press while the dialog is up.
+        let first = press();
+        assert_eq!((press(), asked.get()), (first, 1), "one dialog at a time");
+        chosen(first, Ok(None));
+        assert_eq!((written().as_str(), is_open.get()), ("", false));
+
+        // Chosen, with the row out of sight (another page): spaces, quotes, other letters.
+        let folder = root.join("My Pictures");
+        std::fs::create_dir_all(&folder).unwrap();
+        let picture = |name: &str| {
+            let path = folder.join(name);
+            image::RgbImage::new(2, 2).save_with_format(&path, image::ImageFormat::Png).unwrap();
+            path
+        };
+        let path = "Çiçek 'ığ' 海.jpg".to_owned();
+        chosen(press(), Ok(Some(picture(&path))));
+        assert_eq!((written(), is_open.get(), kept()), (path.clone(), false, vec![path.clone()]));
+
+        // No dialog: said, nothing written, the next press asks again.
+        browse(&current().unwrap(), |_, _| Err("no portal".to_owned()));
+        assert_eq!(status(), ("Cannot open the file chooser: no portal".to_owned(), true));
+        chosen(press(), Err("lost".to_owned()));
+        assert_eq!((status().1, written()), (true, path.clone()));
+
+        // Settings closed meanwhile: the dialog goes, and its late answer is nobody's, not even
+        // the next dialog's.
+        let late = press();
+        close();
+        assert!(!is_open.get(), "the dialog closes with Settings");
+        chosen(late, Ok(Some(picture("late.png"))));
+        open_at(Page::Appearance);
+        let next = press();
+        chosen(late, Ok(Some(picture("late.png"))));
+        assert!(is_open.get());
+        assert_eq!(written(), path);
+        chosen(next, Ok(Some(picture("next.png"))));
+        assert_eq!((written(), kept()), ("next.png".to_owned(), vec!["next.png".to_owned()]));
+
+        // Typed, in quotes as Copy as Path gives it; Enter and leaving the field copy it once.
+        let field = FIELDS.iter().position(|f| f.key == PICTURE).unwrap();
+        let typed = format!("\"{}\"", picture("typed.png").display());
+        commit(&current().unwrap(), field, &typed);
+        written();
+        commit(&current().unwrap(), field, &typed);
+        assert_eq!((written(), kept()), ("typed.png".to_owned(), vec!["typed.png".to_owned()]));
+        refresh(&store.read_files());
+        assert_eq!(current().unwrap().shown.borrow().value(field), Some("typed.png"));
+        // A bare name that is not in the folder, and a file that is no picture: as it was.
+        for wrong in ["gone.png".to_owned(), store.shared_dir().join("settings.toml").display().to_string()] {
+            commit(&current().unwrap(), field, &wrong);
+            assert_eq!((written(), kept()), ("typed.png".to_owned(), vec!["typed.png".to_owned()]), "{wrong}");
+        }
+        // Clear and Reset to Default take the copy too.
+        commit(&current().unwrap(), field, "");
+        assert_eq!((written(), kept()), (String::new(), vec![]));
+        close();
+        drop(window);
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// Browse… and Clear by keyboard and pointer; Clear is there only with a path.
+    #[test]
+    fn the_buttons_beside_the_picture_s_path() {
+        use slint::platform::{Key, PointerEventButton, WindowEvent};
+        crate::windows::tests::platform();
+        let shown = shown("[layout]\nbackground-picture = 'D:/Pictures/sea.jpg'\n");
+        let at = |key: &str| FIELDS.iter().position(|f| f.key == key).unwrap();
+        assert!(!shown.item(at("start-folder")).browse, "only this path has it");
+        let window = SettingsWindow::new().unwrap();
+        let adapter = crate::windows::tests::last_adapter();
+        adapter.set_size(slint::PhysicalSize::new(820, 500));
+        let rows = Rc::new(VecModel::from(vec![shown.item(at(PICTURE))]));
+        window.set_rows(rows.clone().into());
+        let said = Rc::<RefCell<Vec<String>>>::default();
+        window.on_button({
+            let said = said.clone();
+            move |_| said.borrow_mut().push("browse".to_owned())
+        });
+        window.on_commit({
+            let said = said.clone();
+            move |_, text| {
+                said.borrow_mut().push(format!("write '{text}'"));
+                let mut item = rows.row_data(0).unwrap();
+                item.value = text;
+                rows.set_row_data(0, item);
+            }
+        });
+        window.show().unwrap();
+        let settle = || {
+            for _ in 0..3 {
+                slint::platform::update_timers_and_animations();
+                adapter.request_redraw();
+                adapter.draw_if_needed(|renderer| {
+                    let mut buffer = vec![slint::Rgb8Pixel::default(); 820 * 500];
+                    renderer.render(&mut buffer, 820);
+                });
+            }
+        };
+        settle();
+        window.set_focus_row(0);
+        settle();
+        let key = |text: slint::SharedString| {
+            adapter.dispatch_event(WindowEvent::KeyPressed { text: text.clone() });
+            adapter.dispatch_event(WindowEvent::KeyReleased { text });
+            settle();
+        };
+        let taken = || std::mem::take(&mut *said.borrow_mut());
+        // From the field: Browse…, then Clear.
+        key(Key::Tab.into());
+        key(" ".into());
+        assert_eq!(taken(), ["browse"]);
+        key(Key::Tab.into());
+        key(Key::Return.into());
+        assert_eq!(taken(), ["write ''"]);
+        // The field has the keyboard now; Clear is gone from the Tab order.
+        key("x".into());
+        assert!(taken().is_empty());
+        key(Key::Tab.into());
+        assert_eq!(taken(), ["write 'x'"], "typing still works");
+        key(Key::Return.into());
+        assert_eq!(taken(), ["browse"]);
+        let click = |x: f32| {
+            let position = slint::LogicalPosition::new(x, 74.0);
+            let button = PointerEventButton::Left;
+            adapter.dispatch_event(WindowEvent::PointerMoved { position });
+            adapter.dispatch_event(WindowEvent::PointerPressed { position, button });
+            adapter.dispatch_event(WindowEvent::PointerReleased { position, button });
+            settle();
+        };
+        // The field begins at the left edge, not under the buttons.
+        click(440.0);
+        key(Key::End.into());
+        key("y".into());
+        key(Key::Tab.into());
+        assert_eq!(taken(), ["write 'xy'"]);
+        // Clear is back at the right edge.
+        click(780.0);
+        assert_eq!(taken(), ["write ''"]);
+    }
+
+    /// The keys, the pointer and the ends of a percentage, and what is written.
+    #[test]
+    fn a_slider_writes_when_the_key_or_the_button_comes_up() {
+        use slint::platform::{Key, PointerEventButton, WindowEvent};
+        crate::windows::tests::platform();
+        let shown = shown("[layout]\nbackground-opacity = 20\n");
+        let at = FIELDS.iter().position(|f| f.key == "background-opacity").unwrap();
+        let window = SettingsWindow::new().unwrap();
+        let adapter = crate::windows::tests::last_adapter();
+        adapter.set_size(slint::PhysicalSize::new(720, 500));
+        let rows = Rc::new(VecModel::from(vec![shown.item(at)]));
+        window.set_rows(rows.clone().into());
+        let written = Rc::<RefCell<Vec<String>>>::default();
+        let to = written.clone();
+        window.on_commit(move |_, text| {
+            to.borrow_mut().push(text.to_string());
+            // As when settings.toml is read again.
+            let mut item = rows.row_data(0).unwrap();
+            item.value = text;
+            rows.set_row_data(0, item);
+        });
+        window.show().unwrap();
+        let settle = || {
+            for _ in 0..3 {
+                slint::platform::update_timers_and_animations();
+                adapter.request_redraw();
+                adapter.draw_if_needed(|renderer| {
+                    let mut buffer = vec![slint::Rgb8Pixel::default(); 720 * 500];
+                    renderer.render(&mut buffer, 720);
+                });
+            }
+        };
+        settle();
+        window.set_focus_row(0);
+        settle();
+        let taken = || std::mem::take(&mut *written.borrow_mut());
+        let press = |key: Key, times: usize| {
+            for _ in 0..times {
+                adapter.dispatch_event(WindowEvent::KeyPressed { text: key.into() });
+            }
+            assert!(taken().is_empty(), "nothing is written while the key is down");
+            adapter.dispatch_event(WindowEvent::KeyReleased { text: key.into() });
+            settle();
+            taken()
+        };
+        assert_eq!(press(Key::RightArrow, 3), ["23"]);
+        assert_eq!(press(Key::PageUp, 1), ["28"]);
+        assert_eq!(press(Key::End, 1), ["35"]);
+        assert!(press(Key::RightArrow, 2).is_empty(), "no further than the end");
+        assert_eq!(press(Key::Home, 1), ["5"]);
+
+        // Dragged from the middle of the bar past its end.
+        let (start, end) = (slint::LogicalPosition::new(560.0, 74.0), slint::LogicalPosition::new(719.0, 74.0));
+        let button = PointerEventButton::Left;
+        adapter.dispatch_event(WindowEvent::PointerMoved { position: start });
+        adapter.dispatch_event(WindowEvent::PointerPressed { position: start, button });
+        adapter.dispatch_event(WindowEvent::PointerMoved { position: end });
+        assert!(taken().is_empty(), "nothing is written while it is dragged");
+        adapter.dispatch_event(WindowEvent::PointerReleased { position: end, button });
+        settle();
+        assert_eq!(taken(), ["35"]);
+    }
+
+    impl Shown {
+        /// The change typing `input` in row `row` writes.
+        fn change(&self, row: usize, input: &str) -> Result<Option<SettingsChange>, String> {
+            self.change_field(*self.rows.get(row).ok_or_else(String::new)?, input)
+        }
     }
 
     fn shown(text: &str) -> Shown {

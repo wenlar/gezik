@@ -34,8 +34,8 @@ fn root() -> &'static Path {
 
 /// A program `cargo test` builds with the examples (`target/<profile>/examples/<name>`).
 fn example(name: &str) -> PathBuf {
-    let deps = std::env::current_exe().unwrap().parent().unwrap().to_path_buf();
-    let path = deps.parent().unwrap().join("examples").join(name);
+    let exe = std::env::current_exe().unwrap();
+    let path = exe.ancestors().map(|dir| dir.join("examples").join(name)).find(|p| p.is_file()).unwrap_or_default();
     assert!(
         path.is_file(),
         "{} is missing: run `cargo test -p gezik-batch` (it builds the examples; `--test pdf_tasks` alone does not)",

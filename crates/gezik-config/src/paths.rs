@@ -256,6 +256,20 @@ pub fn has_parent_segment(text: &str) -> bool {
     text.split(['/', '\\']).any(|segment| segment == "..")
 }
 
+/// In the local folder: Gezik's own copies of the background picture.
+pub const BACKGROUNDS: &str = "backgrounds";
+
+/// Whether `text` as `[layout] background-picture` is a file in [`BACKGROUNDS`]: a plain file
+/// name on every system, so it can lead nowhere else.
+pub fn is_background_name(text: &str) -> bool {
+    !text.starts_with('{') && text.trim() == text && crate::bundle::safe_segment(text)
+}
+
+/// The file `[layout] background-picture` means; `local` is this computer's folder.
+pub fn background_path(text: &str, local: &Path) -> PathBuf {
+    if is_background_name(text) { local.join(BACKGROUNDS).join(text) } else { KnownDirs::system().expand(text) }
+}
+
 /// Joins path components with `/` on every OS: `C:\a\b` → `C:/a/b`.
 fn slash_path(path: &Path) -> String {
     let mut out = String::new();
@@ -385,6 +399,39 @@ mod tests {
     fn config_dir_ends_with_gezik() {
         // GEZIK_CONFIG_DIR is not set when tests run.
         assert!(config_dir().is_some_and(|dir| dir.ends_with("gezik")));
+    }
+
+    #[test]
+    fn a_background_s_bare_name_leads_only_into_its_folder() {
+        let local = Path::new("/c/gezik");
+        for name in ["sea.jpg", "Çiçek 'ığ' 海 (2).png", "no ending"] {
+            assert_eq!(background_path(name, local), local.join("backgrounds").join(name));
+        }
+        for text in [
+            "",
+            ".",
+            "..",
+            "../x.png",
+            "a/b.png",
+            "a\\b.png",
+            "/x.png",
+            "\\x.png",
+            "C:x.png",
+            "x.png:s",
+            "x.png.",
+            " x.png",
+            "x.png ",
+            "\u{a0}x.png",
+            "NUL.png",
+            "com1",
+            "{home}",
+            "{home}/x.png",
+            "\"x.png\"",
+            "a\0.png",
+        ] {
+            assert!(!is_background_name(text), "{text:?}");
+            assert!(!background_path(text, local).starts_with(local.join("backgrounds")), "{text:?}");
+        }
     }
 
     #[test]

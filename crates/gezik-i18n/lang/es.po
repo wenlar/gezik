@@ -1240,6 +1240,24 @@ msgstr "cómoda"
 
 #: crates/gezik-config/src/schema/table.rs
 #, fuzzy
+msgctxt "choice:layout.background-fit"
+msgid "cover"
+msgstr "cubrir"
+
+#: crates/gezik-config/src/schema/table.rs
+#, fuzzy
+msgctxt "choice:layout.background-fit"
+msgid "contain"
+msgstr "ajustar"
+
+#: crates/gezik-config/src/schema/table.rs
+#, fuzzy
+msgctxt "choice:layout.background-fit"
+msgid "stretch"
+msgstr "estirar"
+
+#: crates/gezik-config/src/schema/table.rs
+#, fuzzy
 msgctxt "choice:view.icons"
 msgid "system"
 msgstr "del sistema"
@@ -1549,6 +1567,22 @@ msgstr "{0}: se esperaba \"left\", \"right\" o \"hidden\", se obtuvo \"{1}\""
 #, fuzzy
 msgid "{0}: expected \"compact\" or \"comfortable\", got \"{1}\""
 msgstr "{0}: se esperaba \"compact\" o \"comfortable\", se obtuvo \"{1}\""
+
+#: crates/gezik-config/src/settings.rs
+#, fuzzy
+msgid "{0}: expected \"cover\", \"contain\" or \"stretch\", got \"{1}\""
+msgstr "{0}: se esperaba \"cover\", \"contain\" o \"stretch\", se obtuvo \"{1}\""
+
+#: crates/gezik-config/src/settings.rs
+#, fuzzy
+msgid "{0}: \"{1}\" must be a full path or the name of a file in the backgrounds folder (it is ignored)"
+msgstr "{0}: \"{1}\" debe ser una ruta completa o el nombre de un archivo de la carpeta backgrounds (se ignora)"
+
+#: crates/gezik-config/src/settings.rs
+#: crates/gezik-config/src/theme.rs
+#, fuzzy
+msgid "{0}: expected a number from {1} to {2}, got {3}"
+msgstr "{0}: se esperaba un número de {1} a {2}, se obtuvo {3}"
 
 #: crates/gezik-config/src/settings.rs
 #, fuzzy
@@ -3228,11 +3262,6 @@ msgstr "no se encontró el tema base \"{}\" o forma un ciclo; se usa \"dark\" en
 #, fuzzy
 msgid "{0}: expected \"#rrggbb\" or \"#rrggbbaa\", got {1}"
 msgstr "{0}: se esperaba \"#rrggbb\" o \"#rrggbbaa\", se obtuvo {1}"
-
-#: crates/gezik-config/src/theme.rs
-#, fuzzy
-msgid "{0}: expected a number from {1} to {2}, got {3}"
-msgstr "{0}: se esperaba un número de {1} a {2}, se obtuvo {3}"
 
 #: crates/gezik-config/src/theme_source.rs
 #, fuzzy
@@ -4966,6 +4995,8 @@ msgid "Files"
 msgstr "Archivos"
 
 #: crates/gezik-core/src/search.rs
+#: crates/gezik-platform/src/choose_picture/windows.rs
+#: crates/gezik-platform/src/linux/portal.rs
 #, fuzzy
 msgid "Pictures"
 msgstr "Imágenes"
@@ -5923,6 +5954,11 @@ msgstr "Sin sonido: la cola de audio se detuvo"
 msgid "No sound: {}"
 msgstr "Sin sonido: {}"
 
+#: crates/gezik-platform/src/choose_picture/linux.rs
+#, fuzzy
+msgid "install zenity or kdialog, or type the path"
+msgstr "instala zenity o kdialog, o escribe la ruta"
+
 #: crates/gezik-platform/src/clipboard.rs
 #, fuzzy
 msgid "no system clipboard for files"
@@ -6554,6 +6590,11 @@ msgstr "otro administrador de archivos responde a Mostrar en la carpeta"
 #, fuzzy
 msgid "Show or hide Gezik"
 msgstr "Mostrar u ocultar Gezik"
+
+#: crates/gezik-platform/src/linux/portal.rs
+#, fuzzy
+msgid "Background picture"
+msgstr "Imagen de fondo"
 
 #: crates/gezik-platform/src/mac/finder.rs
 #, fuzzy
@@ -7404,6 +7445,30 @@ msgstr "Archivo comprimido:"
 #, fuzzy
 msgid "Add"
 msgstr "Añadir"
+
+#: crates/gezik/src/backdrop.rs
+#: crates/gezik/src/settings_backup.rs
+#: crates/gezik/src/settings_window.rs
+#, fuzzy
+msgid "Cannot read {0}: {1}"
+msgstr "No se puede leer {0}: {1}"
+
+#. {0} is a setting's title, {1} why its value is refused.
+#: crates/gezik/src/background.rs
+#: crates/gezik/src/settings_window.rs
+#, fuzzy
+msgid "{0}: {1} — not written"
+msgstr "{0}: {1}; no se escribió"
+
+#: crates/gezik/src/background.rs
+#, fuzzy
+msgid "not a file"
+msgstr "no es un archivo"
+
+#: crates/gezik/src/background.rs
+#, fuzzy
+msgid "larger than {} MB"
+msgstr "más de {} MB"
 
 #: crates/gezik/src/batch_rename.rs
 #, fuzzy
@@ -8658,6 +8723,7 @@ msgstr "Buscar en una pestaña nueva"
 
 #: crates/gezik/src/context_menu.rs
 #: crates/gezik/ui/widgets/drop-stack.slint
+#: crates/gezik/ui/widgets/settings.slint
 #, fuzzy
 msgid "Clear"
 msgstr "Borrar"
@@ -11512,6 +11578,7 @@ msgid "Paused after errors"
 msgstr "En pausa tras errores"
 
 #: crates/gezik/src/operations.rs
+#: crates/gezik/ui/widgets/settings.slint
 #, fuzzy
 msgid "{}%"
 msgstr "{}%"
@@ -12762,12 +12829,6 @@ msgid "Choose a file first"
 msgstr "Elija primero un archivo"
 
 #: crates/gezik/src/settings_backup.rs
-#: crates/gezik/src/settings_window.rs
-#, fuzzy
-msgid "Cannot read {0}: {1}"
-msgstr "No se puede leer {0}: {1}"
-
-#: crates/gezik/src/settings_backup.rs
 #, fuzzy
 msgid "Cannot read the themes folder: {}"
 msgstr "No se puede leer la carpeta de temas: {}"
@@ -12995,12 +13056,6 @@ msgstr "Abrir settings.toml"
 msgid "Open Config Folder"
 msgstr "Abrir carpeta de configuración"
 
-#. {0} is a setting's title, {1} why its value is refused.
-#: crates/gezik/src/settings_window.rs
-#, fuzzy
-msgid "{0}: {1} — not written"
-msgstr "{0}: {1}; no se escribió"
-
 #: crates/gezik/src/settings_window.rs
 #, fuzzy
 msgid "Change it in settings.toml or System Integration"
@@ -13015,6 +13070,11 @@ msgstr "De nuevo el valor compartido"
 #, fuzzy
 msgid "Only on this computer now"
 msgstr "Ahora solo en este equipo"
+
+#: crates/gezik/src/settings_window.rs
+#, fuzzy
+msgid "Cannot open the file chooser: {}"
+msgstr "No se puede abrir el selector de archivos: {}"
 
 #: crates/gezik/src/settings_window.rs
 #, fuzzy
@@ -16261,6 +16321,11 @@ msgstr "Pulse las teclas para {}: Escape cancela, Retroceso lo deja sin tecla"
 
 #: crates/gezik/ui/widgets/settings.slint
 #, fuzzy
+msgid "Browse…"
+msgstr "Examinar…"
+
+#: crates/gezik/ui/widgets/settings.slint
+#, fuzzy
 msgid "Menu of {}"
 msgstr "Menú de {}"
 
@@ -16541,6 +16606,42 @@ msgstr "Reducir movimiento"
 msgctxt "setting:layout.reduce-motion"
 msgid "true: no fades on hover and popups."
 msgstr "true: sin fundidos al pasar el puntero ni en ventanas emergentes."
+
+#: crates/gezik-config/templates/settings.toml
+#, fuzzy
+msgctxt "setting:layout.background-picture"
+msgid "Background picture"
+msgstr "Imagen de fondo"
+
+#: crates/gezik-config/templates/settings.toml
+#, fuzzy
+msgctxt "setting:layout.background-picture"
+msgid "A picture behind the window (png, jpg, webp, gif or bmp); empty = none. Gezik copies the one chosen in Settings into its backgrounds folder and writes the copy's name here. A full path written in settings.toml, or one with a token (\"{pictures}/sea.jpg\"), is used where it is."
+msgstr "Una imagen detrás de la ventana (png, jpg, webp, gif o bmp); vacío = ninguna. Gezik copia la elegida en Ajustes en su carpeta backgrounds y escribe aquí el nombre de la copia. Una ruta completa escrita en settings.toml, o una con token (\"{pictures}/sea.jpg\"), se usa donde está."
+
+#: crates/gezik-config/templates/settings.toml
+#, fuzzy
+msgctxt "setting:layout.background-fit"
+msgid "Background fit"
+msgstr "Ajuste del fondo"
+
+#: crates/gezik-config/templates/settings.toml
+#, fuzzy
+msgctxt "setting:layout.background-fit"
+msgid "cover (fills the window, the edges cut off) | contain (the whole picture) | stretch (fills the window, distorted)"
+msgstr "cover (llena la ventana, bordes recortados) | contain (la imagen entera) | stretch (llena la ventana, deformada)"
+
+#: crates/gezik-config/templates/settings.toml
+#, fuzzy
+msgctxt "setting:layout.background-opacity"
+msgid "Background opacity"
+msgstr "Opacidad del fondo"
+
+#: crates/gezik-config/templates/settings.toml
+#, fuzzy
+msgctxt "setting:layout.background-opacity"
+msgid "How much of the picture shows through the theme's background, in percent: 5 to 35."
+msgstr "Cuánto de la imagen se ve a través del fondo del tema, en porcentaje: de 5 a 35."
 
 #: crates/gezik-config/templates/settings.toml
 #, fuzzy
@@ -17232,6 +17333,10 @@ msgctxt "setting:commands"
 msgid "Commands"
 msgstr "Comandos"
 
+#~ #, fuzzy
+#~ msgctxt "setting:layout.background-picture"
+#~ msgid "A picture behind the window: the full path of a png, jpg, webp, gif or bmp file, or one with a token (\"{pictures}/sea.jpg\"); empty = none."
+#~ msgstr "Una imagen detrás de la ventana: la ruta completa de un archivo png, jpg, webp, gif o bmp, o una con un comodín (\"{pictures}/sea.jpg\"); vacío = ninguna."
 #~ #, fuzzy
 #~ msgid "Small icons"
 #~ msgstr "Iconos pequeños"

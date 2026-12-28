@@ -1024,6 +1024,21 @@ msgid "comfortable"
 msgstr ""
 
 #: crates/gezik-config/src/schema/table.rs
+msgctxt "choice:layout.background-fit"
+msgid "cover"
+msgstr ""
+
+#: crates/gezik-config/src/schema/table.rs
+msgctxt "choice:layout.background-fit"
+msgid "contain"
+msgstr ""
+
+#: crates/gezik-config/src/schema/table.rs
+msgctxt "choice:layout.background-fit"
+msgid "stretch"
+msgstr ""
+
+#: crates/gezik-config/src/schema/table.rs
 msgctxt "choice:view.icons"
 msgid "system"
 msgstr ""
@@ -1281,6 +1296,19 @@ msgstr ""
 
 #: crates/gezik-config/src/settings.rs
 msgid "{0}: expected \"compact\" or \"comfortable\", got \"{1}\""
+msgstr ""
+
+#: crates/gezik-config/src/settings.rs
+msgid "{0}: expected \"cover\", \"contain\" or \"stretch\", got \"{1}\""
+msgstr ""
+
+#: crates/gezik-config/src/settings.rs
+msgid "{0}: \"{1}\" must be a full path or the name of a file in the backgrounds folder (it is ignored)"
+msgstr ""
+
+#: crates/gezik-config/src/settings.rs
+#: crates/gezik-config/src/theme.rs
+msgid "{0}: expected a number from {1} to {2}, got {3}"
 msgstr ""
 
 #: crates/gezik-config/src/settings.rs
@@ -2665,10 +2693,6 @@ msgstr ""
 
 #: crates/gezik-config/src/theme.rs
 msgid "{0}: expected \"#rrggbb\" or \"#rrggbbaa\", got {1}"
-msgstr ""
-
-#: crates/gezik-config/src/theme.rs
-msgid "{0}: expected a number from {1} to {2}, got {3}"
 msgstr ""
 
 #: crates/gezik-config/src/theme_source.rs
@@ -4085,6 +4109,8 @@ msgid "Files"
 msgstr ""
 
 #: crates/gezik-core/src/search.rs
+#: crates/gezik-platform/src/choose_picture/windows.rs
+#: crates/gezik-platform/src/linux/portal.rs
 msgid "Pictures"
 msgstr ""
 
@@ -4873,6 +4899,10 @@ msgstr ""
 msgid "No sound: {}"
 msgstr ""
 
+#: crates/gezik-platform/src/choose_picture/linux.rs
+msgid "install zenity or kdialog, or type the path"
+msgstr ""
+
 #: crates/gezik-platform/src/clipboard.rs
 msgid "no system clipboard for files"
 msgstr ""
@@ -5380,6 +5410,10 @@ msgstr ""
 
 #: crates/gezik-platform/src/linux/portal.rs
 msgid "Show or hide Gezik"
+msgstr ""
+
+#: crates/gezik-platform/src/linux/portal.rs
+msgid "Background picture"
 msgstr ""
 
 #: crates/gezik-platform/src/mac/finder.rs
@@ -6072,6 +6106,26 @@ msgstr ""
 #: crates/gezik/src/integration.rs
 #: crates/gezik/src/tags.rs
 msgid "Add"
+msgstr ""
+
+#: crates/gezik/src/backdrop.rs
+#: crates/gezik/src/settings_backup.rs
+#: crates/gezik/src/settings_window.rs
+msgid "Cannot read {0}: {1}"
+msgstr ""
+
+#. {0} is a setting's title, {1} why its value is refused.
+#: crates/gezik/src/background.rs
+#: crates/gezik/src/settings_window.rs
+msgid "{0}: {1} — not written"
+msgstr ""
+
+#: crates/gezik/src/background.rs
+msgid "not a file"
+msgstr ""
+
+#: crates/gezik/src/background.rs
+msgid "larger than {} MB"
 msgstr ""
 
 #: crates/gezik/src/batch_rename.rs
@@ -7100,6 +7154,7 @@ msgstr ""
 
 #: crates/gezik/src/context_menu.rs
 #: crates/gezik/ui/widgets/drop-stack.slint
+#: crates/gezik/ui/widgets/settings.slint
 msgid "Clear"
 msgstr ""
 
@@ -9388,6 +9443,7 @@ msgid "Paused after errors"
 msgstr ""
 
 #: crates/gezik/src/operations.rs
+#: crates/gezik/ui/widgets/settings.slint
 msgid "{}%"
 msgstr ""
 
@@ -10410,11 +10466,6 @@ msgid "Choose a file first"
 msgstr ""
 
 #: crates/gezik/src/settings_backup.rs
-#: crates/gezik/src/settings_window.rs
-msgid "Cannot read {0}: {1}"
-msgstr ""
-
-#: crates/gezik/src/settings_backup.rs
 msgid "Cannot read the themes folder: {}"
 msgstr ""
 
@@ -10598,11 +10649,6 @@ msgstr ""
 msgid "Open Config Folder"
 msgstr ""
 
-#. {0} is a setting's title, {1} why its value is refused.
-#: crates/gezik/src/settings_window.rs
-msgid "{0}: {1} — not written"
-msgstr ""
-
 #: crates/gezik/src/settings_window.rs
 msgid "Change it in settings.toml or System Integration"
 msgstr ""
@@ -10613,6 +10659,10 @@ msgstr ""
 
 #: crates/gezik/src/settings_window.rs
 msgid "Only on this computer now"
+msgstr ""
+
+#: crates/gezik/src/settings_window.rs
+msgid "Cannot open the file chooser: {}"
 msgstr ""
 
 #: crates/gezik/src/settings_window.rs
@@ -13241,6 +13291,10 @@ msgid "Press the keys for {}: Escape cancels, Backspace leaves it no key"
 msgstr ""
 
 #: crates/gezik/ui/widgets/settings.slint
+msgid "Browse…"
+msgstr ""
+
+#: crates/gezik/ui/widgets/settings.slint
 msgid "Menu of {}"
 msgstr ""
 
@@ -13472,6 +13526,36 @@ msgstr ""
 #: crates/gezik-config/templates/settings.toml
 msgctxt "setting:layout.reduce-motion"
 msgid "true: no fades on hover and popups."
+msgstr ""
+
+#: crates/gezik-config/templates/settings.toml
+msgctxt "setting:layout.background-picture"
+msgid "Background picture"
+msgstr ""
+
+#: crates/gezik-config/templates/settings.toml
+msgctxt "setting:layout.background-picture"
+msgid "A picture behind the window (png, jpg, webp, gif or bmp); empty = none. Gezik copies the one chosen in Settings into its backgrounds folder and writes the copy's name here. A full path written in settings.toml, or one with a token (\"{pictures}/sea.jpg\"), is used where it is."
+msgstr ""
+
+#: crates/gezik-config/templates/settings.toml
+msgctxt "setting:layout.background-fit"
+msgid "Background fit"
+msgstr ""
+
+#: crates/gezik-config/templates/settings.toml
+msgctxt "setting:layout.background-fit"
+msgid "cover (fills the window, the edges cut off) | contain (the whole picture) | stretch (fills the window, distorted)"
+msgstr ""
+
+#: crates/gezik-config/templates/settings.toml
+msgctxt "setting:layout.background-opacity"
+msgid "Background opacity"
+msgstr ""
+
+#: crates/gezik-config/templates/settings.toml
+msgctxt "setting:layout.background-opacity"
+msgid "How much of the picture shows through the theme's background, in percent: 5 to 35."
 msgstr ""
 
 #: crates/gezik-config/templates/settings.toml

@@ -69,7 +69,13 @@ export global Theme {
     // From settings.toml ([layout] reduce-motion), not from the theme.
     in property <bool> reduce-motion;
 
+    // A picture lies behind the window's content (backdrop.rs; only ever in the main window):
+    // the layers that fill it let the picture through.
+    in property <bool> backdrop;
+
     // Worked out from the values above; not theme keys.
+    out property <color> chrome-fill: backdrop ? transparent : chrome;
+    out property <color> sheet-fill: backdrop ? transparent : background;
     out property <length> font-size-small: round(font-size / 1px * 0.85) * 1px;
     out property <length> font-size-heading: round(font-size / 1px * 1.15) * 1px;
     out property <length> radius-small: max(2px, round(radius / 2px) * 1px);
